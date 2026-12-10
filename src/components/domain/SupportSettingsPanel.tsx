@@ -95,7 +95,7 @@ export const SupportSettingsPanel: React.FC = () => {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Helpline / Support Phone</label>
-              <input className={inputClass} value={form.supportPhone} onChange={(e) => setForm({ ...form, supportPhone: e.target.value })} placeholder="+91 99249 98906" />
+              <input className={inputClass} value={form.supportPhone} onChange={(e) => setForm({ ...form, supportPhone: e.target.value })} placeholder="+91 96666 98880" />
               <p className="mt-1 text-[10px] text-status-neutral">Leave blank to hide the Call option in the app.</p>
             </div>
             <div>

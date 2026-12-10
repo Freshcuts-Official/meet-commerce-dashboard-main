@@ -5,7 +5,7 @@ import type { UploadedFile, UploadedImage, UploadedVideo } from '../types/upload
 import { sessionManager } from './sessionManager';
 import { SESSION_EXPIRED_MESSAGE } from './apiClient';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4500').replace(/\/$/, '');
+const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || (import.meta.env.PROD ? 'https://api.freshcuts.in' : 'http://localhost:4500')).replace('api.fc.opslin.com', 'api.freshcuts.in').replace(/\/$/, '');
 
 type UploadProgressHandler = (progress: number) => void;
 

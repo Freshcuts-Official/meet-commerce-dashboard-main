@@ -1,7 +1,7 @@
 import { ScopeLocation, UserRole } from '../types';
 import { sessionManager, SESSION_KEYS } from './sessionManager';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4500';
+const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || (import.meta.env.PROD ? 'https://api.freshcuts.in' : 'http://localhost:4500')).replace('api.fc.opslin.com', 'api.freshcuts.in');
 
 const ACTIVE_SHOP_STORAGE_KEY = SESSION_KEYS.activeShop;
 

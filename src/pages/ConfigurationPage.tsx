@@ -9,6 +9,7 @@ import { PaymentOffersPanel } from '../components/domain/PaymentOffersPanel';
 import { PincodeMappingsPanel } from '../components/domain/PincodeMappingsPanel';
 import { PaymentGatewayConfigPanel } from '../components/domain/PaymentGatewayConfigPanel';
 import { SupportSettingsPanel } from '../components/domain/SupportSettingsPanel';
+import { FooterTilePanel } from '../components/domain/FooterTilePanel';
 import { CreditCard, Map, Settings, Truck } from 'lucide-react';
 
 export const ConfigurationPage: React.FC = () => {
@@ -36,6 +37,10 @@ export const ConfigurationPage: React.FC = () => {
 
       <div className="mt-4">
         <SupportSettingsPanel />
+      </div>
+
+      <div className="mt-4">
+        <FooterTilePanel />
       </div>
 
       <div className="mt-4">
