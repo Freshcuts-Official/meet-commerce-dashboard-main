@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/shared/EmptyState"
 import { ShopProductFormDialog } from "./ShopProductFormDialog"
 import { useShopScope } from "@/context/ShopScopeContext"
 import { useAuth } from "@/context/AuthContext"
+import { useStoreAccess } from "@/hooks/useStoreAccess"
 import { useShopProducts, useDeleteShopProduct } from "@/hooks/useShopProductsAdmin"
 import { useDebounce } from "@/hooks/useDebounce"
 import { PriceText } from "@/components/products/PriceText"
@@ -41,6 +42,7 @@ const PAGE_SIZE = 50
 export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOverride }: ShopProductsTabProps = {}) {
   const { activeShopId: contextShopId, activeShop } = useShopScope()
   const { role } = useAuth()
+  const { can } = useStoreAccess()
   const activeShopId = shopIdOverride ?? contextShopId
   const activeShopName = shopNameOverride ?? activeShop?.name
   const [search, setSearch] = useState("")
@@ -96,9 +98,11 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
           />
         </div>
         {role === 'HQ Admin' && <Link to={`/products/bulk-import?shop=${encodeURIComponent(activeShopId)}`}><Button variant="outline" size="sm"><FileUp className="h-4 w-4 mr-1.5" /> Bulk Import</Button></Link>}
-        <Button onClick={openCreate} size="sm">
-          <Plus className="h-4 w-4 mr-1.5" /> Add Product to Shop
-        </Button>
+        {can("products.addRemove") && (
+          <Button onClick={openCreate} size="sm">
+            <Plus className="h-4 w-4 mr-1.5" /> Add Product to Shop
+          </Button>
+        )}
       </div>
 
       <div className="rounded-lg border bg-card">
@@ -191,7 +195,7 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                     {sp.is_featured ? <Badge variant="secondary">Featured</Badge> : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell>
-                    <DropdownMenu>
+                    {can("products.edit") && <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-8 w-8">
                           <MoreHorizontal className="h-4 w-4" />
@@ -201,11 +205,13 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                         <DropdownMenuItem onClick={() => openEdit(sp)}>
                           <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(sp)}>
-                          <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove from Shop
-                        </DropdownMenuItem>
+                        {can("products.addRemove") && (
+                          <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(sp)}>
+                            <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove from Shop
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu>}
                   </TableCell>
                 </TableRow>
               ))

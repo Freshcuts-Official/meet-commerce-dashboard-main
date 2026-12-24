@@ -45,6 +45,7 @@ import { adminOrdersService } from '../../services/adminOrdersService';
 import { deliveryService, AssignableRider } from '../../services/deliveryService';
 import { OrderDetail, SettlementEntry, RecordSettlementPayload } from '../../types/order.types';
 import { SettlementModal } from './SettlementModal';
+import { useStoreAccess } from '../../hooks/useStoreAccess';
 import { ShiprocketDeliverySection } from './ShiprocketDeliverySection';
 
 const STATUS_TRANSITIONS: Record<string, string[]> = {
@@ -79,7 +80,10 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
   const navigate = useNavigate();
   const { data: order, isLoading } = useOrderDetail(orderId);
   const { data: notes, isLoading: notesLoading } = useOrderNotes(orderId);
-  const { data: customer, isLoading: customerLoading } = useCustomerDetail(order?.customerId ?? null);
+  const { isStore, can } = useStoreAccess();
+  const canAssign = can('orders.assignRider');
+  // Customer accounts belong to HQ; a store sees who the order is for, not the account.
+  const { data: customer, isLoading: customerLoading } = useCustomerDetail(isStore ? null : order?.customerId ?? null);
 
   const addNote = useAddOrderNote();
   const updateStatus = useUpdateOrderStatus();
@@ -116,15 +120,17 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
   }, [order?.riderId]);
 
   React.useEffect(() => {
-    if (!orderId) return;
+    if (!orderId || !canAssign) return;
     deliveryService.getAssignableRiders().then(setRiders).catch(() => setRiders([]));
-  }, [orderId]);
+  }, [orderId, canAssign]);
 
   const isPaid = order?.paymentStatus === 'PAID';
-  const canRefund = order?.status === 'DELIVERED' && isPaid;
-  const canCancel = order && !['DELIVERED', 'OUT_FOR_DELIVERY', 'CANCELLED', 'REFUNDED'].includes(order.status);
-  const canReconcile = order?.payment?.razorpayOrderId && (order.paymentStatus === 'PENDING' || order.paymentNeedsReview);
-  const hasGatewayPayment = !!order?.payment?.razorpayPaymentId;
+  const nextStatuses = (STATUS_TRANSITIONS[order?.status ?? ''] ?? []).filter((next) =>
+    next === 'CANCELLED' ? can('orders.cancel') : next === 'REFUNDED' ? can('orders.refund') : can('orders.update'));
+  const canRefund = can('orders.refund') && order?.status === 'DELIVERED' && isPaid;
+  const canCancel = can('orders.cancel') && order && !['DELIVERED', 'OUT_FOR_DELIVERY', 'CANCELLED', 'REFUNDED'].includes(order.status);
+  const canReconcile = can('orders.refund') && order?.payment?.razorpayOrderId && (order.paymentStatus === 'PENDING' || order.paymentNeedsReview);
+  const hasGatewayPayment = can('orders.money') && !!order?.payment?.razorpayPaymentId;
 
   const download = async (kind: 'invoice' | 'slip', fn: () => Promise<Blob>, filename: string) => {
     setDownloading(kind);
@@ -318,7 +324,7 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                   )}
                 </div>
 
-                {STATUS_TRANSITIONS[order.status]?.length > 0 && (
+                {nextStatuses.length > 0 && (
                   <div className="flex items-center gap-2">
                     <select
                       value={statusChoice}
@@ -326,7 +332,7 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                       className="rounded-md border border-input bg-white px-2 py-1.5 text-xs"
                     >
                       <option value="">Update status…</option>
-                      {STATUS_TRANSITIONS[order.status].map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                      {nextStatuses.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
                     </select>
                   </div>
                 )}
@@ -346,9 +352,9 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                         </p>
                         <p className="mt-0.5 text-amber-800">"{order.refundRequest.reason}"</p>
                       </div>
-                      <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => navigate(`/returns?id=${order.refundRequest!.id}`)}>
+                      {!isStore && <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => navigate(`/returns?id=${order.refundRequest!.id}`)}>
                         Review
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                 )}
@@ -366,7 +372,7 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                   ) : (
                     <p className="text-xs text-muted-foreground">No rider assigned</p>
                   )}
-                  {order.status === 'PACKED' && (
+                  {order.status === 'PACKED' && can('orders.assignRider') && (
                     <div className="mt-2 flex items-center gap-2">
                       <select value={selectedRiderId} onChange={(e) => setSelectedRiderId(e.target.value)} className="flex-1 rounded-md border border-input bg-white px-2 py-1.5 text-xs">
                         <option value="">Select a rider…</option>
@@ -420,21 +426,21 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                       ))}
                     </div>
                   )}
-                  <div className="mt-2 flex flex-col gap-2">
+                  {can('orders.update') && <div className="mt-2 flex flex-col gap-2">
                     <Textarea placeholder="Add an internal note..." value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} className="text-xs" rows={2} />
                     <Button size="sm" className="h-8 w-fit text-xs" disabled={!noteDraft.trim() || addNote.isPending} onClick={handleAddNote}>Add Note</Button>
-                  </div>
+                  </div>}
                 </Section>
 
                 <Separator />
 
                 {/* E. CUSTOMER */}
                 <Section title="Customer" icon={<User className="h-4 w-4" />}>
-                  <button className="text-sm font-semibold text-status-info hover:underline" onClick={() => order.customerId && openCustomer(order.customerId)}>
+                  {isStore ? <p className="text-sm font-semibold">{order.customerName || 'Unknown Customer'}</p> : <button className="text-sm font-semibold text-status-info hover:underline" onClick={() => order.customerId && openCustomer(order.customerId)}>
                     {order.customerName || 'Unknown Customer'}
-                  </button>
+                  </button>}
                   <p className="text-xs text-muted-foreground">{order.customerPhone || '—'}{order.customerEmail ? ` · ${order.customerEmail}` : ''}</p>
-                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {!isStore && <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {customerLoading ? (
                       <>
                         <Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" />
@@ -448,7 +454,7 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                     ) : (
                       <p className="col-span-3 text-xs text-muted-foreground">—</p>
                     )}
-                  </div>
+                  </div>}
                 </Section>
 
                 <Separator />
@@ -530,12 +536,12 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                 <Separator />
 
                 {/* SHIPROCKET QUICK — only shown while Shiprocket is the delivery partner */}
-                <ShiprocketDeliverySection
+                {!isStore && <ShiprocketDeliverySection
                   orderId={order.id}
                   paymentMethod={order.paymentMethod}
                   paymentStatus={order.paymentStatus}
                   orderStatus={order.status}
-                />
+                />}
 
                 {/* H2. PAYMENT SETTLEMENT — manual cash/UPI collection recorded
                     by an admin/finance user, for orders delivered outside the
@@ -543,18 +549,18 @@ export function OrderDetailDrawer({ orderId, onClose }: Props) {
                     of delivery status: a delivered COD order stays
                     PENDING/PARTIALLY_PAID here until someone records the real
                     collection — it never flips to Paid just because it shipped. */}
-                <Section title="Payment Settlement" icon={<Wallet className="h-4 w-4" />}>
+                {can('orders.money') && <Section title="Payment Settlement" icon={<Wallet className="h-4 w-4" />}>
                   {order.settlement ? (
                     <SettlementSection
                       settlement={order.settlement}
                       totalAmount={order.totalAmount}
-                      onRecordPayment={() => setSettlementModal(true)}
-                      onReverse={(entry) => setReverseTarget(entry)}
+                      onRecordPayment={can('orders.refund') ? () => setSettlementModal(true) : undefined}
+                      onReverse={can('orders.refund') ? (entry) => setReverseTarget(entry) : undefined}
                     />
                   ) : (
                     <Skeleton className="h-16 w-full" />
                   )}
-                </Section>
+                </Section>}
 
                 {/* I. RAZORPAY DETAILS */}
                 {hasGatewayPayment && (
@@ -783,8 +789,9 @@ function SettlementSection({
 }: {
   settlement: NonNullable<OrderDetail['settlement']>;
   totalAmount: number;
-  onRecordPayment: () => void;
-  onReverse: (entry: SettlementEntry) => void;
+  /** Left out when this person may look but not record. */
+  onRecordPayment?: () => void;
+  onReverse?: (entry: SettlementEntry) => void;
 }) {
   const activeSettlements = settlement.history.filter((e) => e.entryType === 'SETTLEMENT');
   const reversedIds = new Set(settlement.history.filter((e) => e.entryType === 'REVERSAL').map((e) => e.reversesEntryId));
@@ -818,7 +825,7 @@ function SettlementSection({
         )}
       </div>
 
-      {settlement.amountDue > 0.01 && (
+      {onRecordPayment && settlement.amountDue > 0.01 && (
         <Button size="sm" onClick={onRecordPayment} className="w-full">
           <Wallet className="mr-1.5 h-3.5 w-3.5" /> Record Payment
         </Button>
@@ -844,7 +851,7 @@ function SettlementSection({
                     <p className="text-[10px] italic text-muted-foreground">{entry.methodNote || entry.internalNote}</p>
                   )}
                 </div>
-                {!isReversal && !alreadyReversed && (
+                {onReverse && !isReversal && !alreadyReversed && (
                   <button
                     onClick={() => onReverse(entry)}
                     className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-red-600 hover:underline"

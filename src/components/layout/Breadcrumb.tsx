@@ -40,6 +40,7 @@ export const Breadcrumb: React.FC = () => {
     retention: 'Retention & Comms',
     platform: 'Platform Operations',
     merchandising: 'Merchandising Rules',
+    'store-products': 'Products',
     shops: 'Stores',
     configuration: 'Commerce Settings',
   };
@@ -60,7 +61,7 @@ export const Breadcrumb: React.FC = () => {
           ? 'Record Purchase'
           : pathnames[index - 1] === 'shops'
             ? shops.find((s) => s.id === name)?.name ?? 'Store'
-            : routeNameMap[name] || name;
+            : myShopId && name === 'orders' ? 'Orders' : routeNameMap[name] || name;
 
         return (
           <React.Fragment key={routeTo}>

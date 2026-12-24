@@ -202,14 +202,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
   };
 
   // Locked HQ pages mean nothing to someone who works at one store.
-  const visibleGroups = myShopId
-    ? [{
-        title: 'YOUR STORE',
-        items: groups
-          .flatMap((group) => group.items)
-          .filter((item) => isRouteAllowed(item.to, role))
-          .map((item) => (item.to === '/' ? { ...item, label: 'Home' } : item)),
-      }]
+  const storeItems = [
+    { to: '/', label: 'Home', icon: <Store className="w-4 h-4" /> },
+    { to: '/orders', label: 'Orders', icon: <ShoppingBag className="w-4 h-4" /> },
+    { to: '/store-products', label: 'Products', icon: <Boxes className="w-4 h-4" /> },
+    { to: '/riders', label: 'Riders', icon: <Truck className="w-4 h-4" /> },
+  ].filter((item) => isRouteAllowed(item.to, role));
+  const visibleGroups: typeof groups = myShopId ? [{ title: 'YOUR STORE', items: storeItems }]
     : groups;
 
   return (

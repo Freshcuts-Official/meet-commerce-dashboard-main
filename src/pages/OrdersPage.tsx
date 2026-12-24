@@ -19,6 +19,7 @@ import {
 import { deliveryService, AssignableRider } from '../services/deliveryService';
 import { adminOrdersService } from '../services/adminOrdersService';
 import { useDebounce } from '../hooks/useDebounce';
+import { useStoreAccess } from '../hooks/useStoreAccess';
 import { OrderListRow, OrderFilters, BackendOrderStatus } from '../types/order.types';
 import { ShoppingBag, Eye, Download, RefreshCw, AlertTriangle, Banknote, CreditCard, Wallet, Clock3 } from 'lucide-react';
 
@@ -71,6 +72,8 @@ function fmtRelative(iso: string): string {
 
 export const OrdersPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { isStore, can } = useStoreAccess();
+  const canAssign = can('orders.assignRider');
 
   const page = Number(searchParams.get('page') || '1');
   const limit = Number(searchParams.get('limit') || '20');
@@ -90,8 +93,9 @@ export const OrdersPage: React.FC = () => {
   const [riders, setRiders] = useState<AssignableRider[]>([]);
 
   useEffect(() => {
+    if (!canAssign) return;
     deliveryService.getAssignableRiders().then(setRiders).catch(() => setRiders([]));
-  }, []);
+  }, [canAssign]);
 
   // Keep the URL's `q` param in sync with the debounced search value —
   // avoids firing a new fetch (and rewriting history) on every keystroke.
@@ -128,7 +132,7 @@ export const OrdersPage: React.FC = () => {
 
   const ordersQuery = useOrders(filters);
   const statusCountsQuery = useOrderStatusCounts();
-  const settlementQuery = useSettlementSummary(filters);
+  const settlementQuery = useSettlementSummary(filters, can('orders.money'));
   const bulkAssign = useBulkAssignRiders();
   const bulkStatus = useBulkUpdateStatus();
   const bulkReconcile = useBulkReconcilePayments();
@@ -199,9 +203,9 @@ export const OrdersPage: React.FC = () => {
   };
 
   const columns: Column<OrderListRow>[] = [
-    {
+    ...(can('orders.update') ? [{
       header: '',
-      cell: (row) => (
+      cell: (row: OrderListRow) => (
         <input
           type="checkbox"
           checked={selectedIds.has(row.id)}
@@ -213,7 +217,7 @@ export const OrdersPage: React.FC = () => {
         />
       ),
       className: 'w-8',
-    },
+    } as Column<OrderListRow>] : []),
     {
       header: 'Order ID',
       cell: (row) => <span className="font-mono-num text-xs font-semibold">{row.orderNumber}</span>,
@@ -227,7 +231,7 @@ export const OrdersPage: React.FC = () => {
         </div>
       ),
     },
-    { header: 'Shop', cell: (row) => <span className="text-xs">{row.shopName || '—'}</span> },
+    ...(isStore ? [] : [{ header: 'Shop', cell: (row: OrderListRow) => <span className="text-xs">{row.shopName || '—'}</span> }]),
     {
       header: 'Amount',
       cell: (row) => <span className="font-mono-num text-xs font-bold text-ink">{fmtCurrency(row.totalAmount)}</span>,
@@ -292,16 +296,18 @@ export const OrdersPage: React.FC = () => {
     <div>
       <PageHeader
         title="Orders"
-        subtitle="Manage customer orders, payment reconciliation, rider assignment, and fulfillment."
+        subtitle={isStore ? 'Orders for your store only.' : 'Manage customer orders, payment reconciliation, rider assignment, and fulfillment.'}
         badge={<Badge variant="neutral" icon={<ShoppingBag className="w-3.5 h-3.5" />}>{pagination.total} Orders</Badge>}
         actions={
           <>
             <Button variant="outline" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => ordersQuery.refetch()}>
               Refresh
             </Button>
-            <Button variant="outline" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={handleExport}>
-              Export CSV
-            </Button>
+            {can('orders.export') && (
+              <Button variant="outline" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={handleExport}>
+                Export CSV
+              </Button>
+            )}
           </>
         }
       />
@@ -310,7 +316,7 @@ export const OrdersPage: React.FC = () => {
           the orders currently in view, split by how it was collected. Net
           of wallet on the COD/Online figures (that portion is its own
           tile) so the four numbers never double-count the same rupee. */}
-      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+      {can('orders.money') && <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Card padding="sm" className="flex items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
             <Banknote className="h-4.5 w-4.5" />
@@ -355,7 +361,7 @@ export const OrdersPage: React.FC = () => {
             </p>
           </div>
         </Card>
-      </div>
+      </div>}
 
       {/* Status tabs */}
       <div className="mb-3 flex flex-wrap gap-1.5">
@@ -444,7 +450,7 @@ export const OrdersPage: React.FC = () => {
           <option value="express">Express</option>
           <option value="scheduled">Scheduled</option>
         </select>
-        <select
+        {canAssign && <select
           value={riderId}
           onChange={(e) => updateQuery({ riderId: e.target.value || undefined, page: undefined })}
           className="rounded-[10px] border border-border bg-white px-3 py-2 text-sm"
@@ -453,7 +459,7 @@ export const OrdersPage: React.FC = () => {
           {riders.map((r) => (
             <option key={r.id} value={r.id}>{r.name}</option>
           ))}
-        </select>
+        </select>}
         <select
           value={String(limit)}
           onChange={(e) => updateQuery({ limit: e.target.value, page: undefined })}
@@ -480,9 +486,9 @@ export const OrdersPage: React.FC = () => {
             <option value="PACKED">Packed</option>
             <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
             <option value="DELIVERED">Delivered</option>
-            <option value="CANCELLED">Cancelled</option>
+            {can('orders.cancel') && <option value="CANCELLED">Cancelled</option>}
           </select>
-          <select
+          {canAssign && <select
             defaultValue=""
             onChange={(e) => e.target.value && handleBulkAssign(e.target.value)}
             className="rounded-[8px] border border-border bg-white px-2 py-1 text-xs"
@@ -491,10 +497,10 @@ export const OrdersPage: React.FC = () => {
             {riders.map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
             ))}
-          </select>
-          <Button variant="outline" size="sm" onClick={handleBulkReconcile} isLoading={bulkReconcile.isPending}>
+          </select>}
+          {can('orders.refund') && <Button variant="outline" size="sm" onClick={handleBulkReconcile} isLoading={bulkReconcile.isPending}>
             Re-check Payments
-          </Button>
+          </Button>}
           <Button variant="ghost" size="sm" onClick={clearSelection}>Clear</Button>
         </div>
       )}

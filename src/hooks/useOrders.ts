@@ -40,11 +40,12 @@ export function useOrderStatusCounts() {
 }
 
 /** "Customer money settled" — COD vs online vs wallet vs still pending, for exactly the filters the Orders page currently has applied. */
-export function useSettlementSummary(filters: OrderFilters) {
+export function useSettlementSummary(filters: OrderFilters, enabled = true) {
   const shopKey = useShopKey();
   return useQuery({
     queryKey: queryKeys.adminOrders.settlementSummary(shopKey, filters as Record<string, unknown>),
     queryFn: () => adminOrdersService.getSettlementSummary(filters),
+    enabled,
     placeholderData: (prev) => prev,
     staleTime: 15_000,
   });

@@ -30,15 +30,17 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   // etc.) were not audited for shop-staff safety here and are left off
   // this list rather than guessed at; widen it in a future task once
   // each page is actually checked, the same way this one was.
+  // Orders and the store's own products were checked for every store role:
+  // the server scopes both to the store and to the role's permissions.
   'Shop Manager': [
-    '/', '/riders'
+    '/', '/orders', '/store-products', '/riders'
   ],
   // SHOP_STAFF/SHOP_VIEWER — no rider-management access at all (that
   // permission tier starts at SHOP_ADMIN/SHOP_MANAGER; see
   // SHOP_ROLE_DEFAULT_PERMISSIONS on the backend), and nothing else was
   // audited for this label either.
   'Shop Staff': [
-    '/'
+    '/', '/orders', '/store-products'
   ],
 };
 

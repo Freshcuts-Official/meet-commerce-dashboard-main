@@ -24,10 +24,10 @@ export function friendlyError(error: unknown, fallback: string) {
 }
 
 export const STAFF_ROLES: { value: ShopStaff["role"]; label: string; hint: string }[] = [
-  { value: "SHOP_ADMIN", label: "Store owner", hint: "Sees this store's orders and sales, and manages its riders" },
-  { value: "SHOP_MANAGER", label: "Manager", hint: "Sees this store's orders and sales, and manages its riders" },
-  { value: "SHOP_STAFF", label: "Staff", hint: "Sees this store's order counts" },
-  { value: "SHOP_VIEWER", label: "View only", hint: "Sees this store's order counts, cannot change anything" },
+  { value: "SHOP_ADMIN", label: "Store owner", hint: "This store's orders, products, sales and riders" },
+  { value: "SHOP_MANAGER", label: "Manager", hint: "This store's orders, products, sales and riders" },
+  { value: "SHOP_STAFF", label: "Staff", hint: "Moves orders along, and updates prices and stock. No refunds or cancelling" },
+  { value: "SHOP_VIEWER", label: "View only", hint: "Can look at orders and products, cannot change anything" },
 ]
 
 export interface DeliveryAreaValue {

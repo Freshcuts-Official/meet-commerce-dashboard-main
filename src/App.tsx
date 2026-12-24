@@ -43,6 +43,7 @@ const RetentionPage = lazy(() => import('./pages/RetentionPage').then((m) => ({ 
 const AbandonedCartsPage = lazy(() => import('./pages/AbandonedCartsPage'));
 const PlatformPage = lazy(() => import('./pages/PlatformPage').then((m) => ({ default: m.PlatformPage })));
 const MerchandisingPage = lazy(() => import('./pages/MerchandisingPage').then((m) => ({ default: m.MerchandisingPage })));
+const StoreProductsPage = lazy(() => import('./pages/StoreProductsPage').then((m) => ({ default: m.StoreProductsPage })));
 const StoreHomePage = lazy(() => import('./pages/StoreHomePage').then((m) => ({ default: m.StoreHomePage })));
 const ShopsPage = lazy(() => import('./pages/ShopsPage').then((m) => ({ default: m.ShopsPage })));
 const CoverageMapPage = lazy(() => import('./pages/CoverageMapPage').then((m) => ({ default: m.CoverageMapPage })));
@@ -78,6 +79,7 @@ export const App: React.FC = () => {
                   {/* Core Modules */}
                   <Route index element={<HomePage />} />
                   <Route path="orders" element={<OrdersPage />} />
+                  <Route path="store-products" element={<StoreProductsPage />} />
                   <Route path="inventory" element={<InventoryPage />} />
                   <Route path="vendors" element={<VendorsPage />} />
                   <Route path="procurement" element={<ProcurementPage />} />
