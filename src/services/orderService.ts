@@ -84,6 +84,15 @@ export const orderService = {
     throw new Error('Failed to fetch orders from live backend API');
   },
 
+  /** Orders nobody has started on yet, counted by the server for the selected store. */
+  async getWaitingCount(): Promise<number> {
+    const totals = await Promise.all(['ORDER_PLACED', 'PENDING'].map(async (status) => {
+      const { data } = await apiClient.get<{ pagination: { total: number } }>('/api/v1/admin/orders', { status, limit: 1 });
+      return data.pagination.total;
+    }));
+    return totals.reduce((sum, n) => sum + n, 0);
+  },
+
   async getOrderById(id: string): Promise<Order | undefined> {
     const response = await apiClient.get<any>(`/api/v1/admin/orders/${id}`);
     if (response.success && response.data) {

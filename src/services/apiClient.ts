@@ -1,4 +1,4 @@
-import { ScopeLocation, UserRole } from '../types';
+import { UserRole } from '../types';
 import { sessionManager, SESSION_KEYS } from './sessionManager';
 
 const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || (import.meta.env.PROD ? 'https://api.freshcuts.in' : 'http://localhost:4500')).replace('api.fc.opslin.com', 'api.freshcuts.in');
@@ -121,12 +121,10 @@ class ApiClient {
 
   private getHeaders(customHeaders: Record<string, string> = {}, skipAuth = false): Record<string, string> {
     const role = (localStorage.getItem(SESSION_KEYS.role) as UserRole) || 'HQ Admin';
-    const scope = (localStorage.getItem(SESSION_KEYS.scope) as ScopeLocation) || 'All Hubs (HQ Global)';
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Role-Scope': role,
-      'X-Warehouse-Scope': scope,
       ...(activeShopId ? { 'X-Shop-Id': activeShopId } : {}),
       ...customHeaders,
     };

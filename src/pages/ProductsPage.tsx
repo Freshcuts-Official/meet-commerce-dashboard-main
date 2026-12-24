@@ -230,14 +230,15 @@ export default function ProductsPage() {
           </TableBody>
         </Table>
       </div>
-
-      <ProductFormDialog open={dialogOpen} onClose={() => setDialogOpen(false)} product={editingProduct} />
         </TabsContent>
 
         <TabsContent value="shop" className="pt-4">
           <ShopProductsTab />
         </TabsContent>
       </Tabs>
+
+      {/* Outside the tabs: the header's Add Product button must work on both. */}
+      <ProductFormDialog open={dialogOpen} onClose={() => setDialogOpen(false)} product={editingProduct} />
     </div>
   )
 }

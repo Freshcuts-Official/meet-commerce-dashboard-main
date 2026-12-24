@@ -133,8 +133,15 @@ export const queryKeys = {
     products: (shopId: string) => [...queryKeys.shops.all, 'products', shopId] as const,
     reports: (shopId: string) => [...queryKeys.shops.all, 'reports', shopId] as const,
   },
+  supportTickets: {
+    all: ['support-tickets'] as const,
+  },
+  recalls: {
+    all: ['recalls'] as const,
+  },
   adminOrders: {
     all: ['admin-orders'] as const,
+    waiting: (shopKey: string) => [...queryKeys.adminOrders.all, 'waiting', shopKey] as const,
     list: (shopKey: string, filters?: Record<string, unknown>) => [...queryKeys.adminOrders.all, 'list', shopKey, filters] as const,
     statusCounts: (shopKey: string) => [...queryKeys.adminOrders.all, 'status-counts', shopKey] as const,
     settlementSummary: (shopKey: string, filters?: Record<string, unknown>) => [...queryKeys.adminOrders.all, 'settlement-summary', shopKey, filters] as const,

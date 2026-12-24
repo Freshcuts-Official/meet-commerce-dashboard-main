@@ -87,7 +87,7 @@ export function SalesChart({ sales }: { sales: StoreSales }) {
 }
 
 /** Net sales over orders, so it always agrees with the two figures beside it. */
-function average(kpis: OverviewKpis | null | undefined): Metric | undefined {
+export function average(kpis: OverviewKpis | null | undefined): Metric | undefined {
   if (!kpis) return undefined
   const per = (key: "value" | "previous") => {
     const orders = kpis.orders[key]
@@ -97,7 +97,7 @@ function average(kpis: OverviewKpis | null | undefined): Metric | undefined {
   return { value, previous, change_pct: value !== null && previous ? (value / previous - 1) * 100 : null }
 }
 
-function Change({ metric, lowerIsBetter }: { metric?: Metric; lowerIsBetter?: boolean }) {
+export function Change({ metric, lowerIsBetter }: { metric?: Metric; lowerIsBetter?: boolean }) {
   const pct = metric?.change_pct
   if (pct == null || Math.round(pct) === 0) return <span className="text-muted-foreground">{pct == null ? "No earlier period" : "Same as before"}</span>
   const good = pct > 0 !== !!lowerIsBetter

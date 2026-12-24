@@ -1,51 +1,39 @@
-import { AnalyticsKPI, ExceptionItem, Order, ScopeLocation, UserRole } from '../types';
+import type { Order } from '../types';
 
-export function exportHQReportCSV(
-  location: ScopeLocation,
-  role: UserRole,
-  kpis: AnalyticsKPI[],
-  exceptions: ExceptionItem[],
-  orders: Order[]
-) {
-  const dateStr = new Date().toISOString().split('T')[0];
-  const timestampStr = new Date().toLocaleString();
+const row = (...cells: (string | number)[]) =>
+  `${cells.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')}\n`;
 
-  let csvContent = `MEET COMMERCE HQ OPERATIONS COMMAND REPORT\n`;
-  csvContent += `Generated At,${timestampStr}\n`;
-  csvContent += `Operational Scope,${location}\n`;
-  csvContent += `Active Role Scope,${role}\n\n`;
+export interface HQReport {
+  store: string;
+  period: string;
+  figures: { label: string; value: string }[];
+  stages: { label: string; value: number }[];
+  orders: Order[];
+}
 
-  // Section 1: KPI Metrics
-  csvContent += `KEY PERFORMANCE INDICATORS (KPIs)\n`;
-  csvContent += `Metric Title,Value,Change vs Prior,Timeframe\n`;
-  kpis.forEach((kpi) => {
-    csvContent += `"${kpi.title}","${kpi.value}","${kpi.change}","${kpi.timeframe}"\n`;
-  });
-  csvContent += `\n`;
+export const hqReportCSV = ({ store, period, figures, stages, orders }: HQReport, now = new Date()) =>
+  row('FreshCuts report') +
+  row('Created', now.toLocaleString('en-IN')) +
+  row('Store', store) +
+  row('Period', period) +
+  '\n' +
+  figures.map(({ label, value }) => row(label, value)).join('') +
+  '\n' +
+  row('Orders by stage') +
+  stages.map(({ label, value }) => row(label, value)).join('') +
+  '\n' +
+  row(`Latest ${orders.length} orders`) +
+  row('Order', 'Customer', 'Store', 'Amount (INR)', 'Status', 'Payment') +
+  orders
+    .map((o) => row(o.orderNumber, o.customerName, o.warehouseLocation, o.totalAmount, o.status, o.paymentStatus))
+    .join('');
 
-  // Section 2: High-Priority Exception Queue
-  csvContent += `HIGH-PRIORITY EXCEPTION QUEUE (${exceptions.length} Active Alerts)\n`;
-  csvContent += `ID,Title,Location,Severity,Action Required,Timestamp\n`;
-  exceptions.forEach((exc) => {
-    csvContent += `"${exc.id}","${exc.title}","${exc.location}","${exc.severity}","${exc.actionRequired}","${exc.timestamp}"\n`;
-  });
-  csvContent += `\n`;
-
-  // Section 3: Live Orders Summary
-  csvContent += `LIVE ORDER FEED SUMMARY (${orders.length} Orders)\n`;
-  csvContent += `Order ID,Customer,Location,Amount (INR),Status,Payment Status\n`;
-  orders.forEach((ord) => {
-    csvContent += `"${ord.orderNumber}","${ord.customerName}","${ord.warehouseLocation}","${ord.totalAmount}","${ord.status}","${ord.paymentStatus}"\n`;
-  });
-
-  // Create Blob & Trigger Browser Download
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
+export function downloadHQReport(report: HQReport) {
+  // The leading mark makes Excel read ₹ and Indian names correctly.
+  const url = URL.createObjectURL(new Blob(['\ufeff', hqReportCSV(report)], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', `meet-commerce-hq-report-${dateStr}.csv`);
-  document.body.appendChild(link);
+  link.href = url;
+  link.download = `freshcuts-report-${new Date().toISOString().split('T')[0]}.csv`;
   link.click();
-  document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }

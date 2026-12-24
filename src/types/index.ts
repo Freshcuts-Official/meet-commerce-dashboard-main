@@ -13,13 +13,6 @@ export type UserRole =
   | 'Shop Manager'
   | 'Shop Staff';
 
-export type ScopeLocation = 
-  | 'All Hubs (HQ Global)' 
-  | 'North Delhi Regional Hub' 
-  | 'South Mumbai FC' 
-  | 'Bengaluru Central FC' 
-  | 'Vendor: MeatCraft Farms';
-
 export type OrderStatus =
   | 'Pending'
   | 'Confirmed'
@@ -178,14 +171,6 @@ export interface FinanceSummary {
   }[];
 }
 
-export interface AnalyticsKPI {
-  title: string;
-  value: string;
-  change: string;
-  isPositive: boolean;
-  timeframe: string;
-}
-
 export interface AuditLog {
   id: string;
   actor: string;
@@ -200,16 +185,6 @@ export interface AuditLog {
     oldValue: string;
     newValue: string;
   }[];
-}
-
-export interface ExceptionItem {
-  id: string;
-  title: string;
-  type: 'Temperature Risk' | 'QC Rejection' | 'Payment Exception' | 'Delivery Delay' | 'Recall Warning';
-  severity: 'Critical' | 'Warning' | 'Info';
-  location: string;
-  timestamp: string;
-  actionRequired: string;
 }
 
 // Re-exported so ported theme-builder files (originally against bakaloo-dashboard's

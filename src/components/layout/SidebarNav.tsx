@@ -75,7 +75,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
     logout();
     navigate('/login', { replace: true });
   };
-  const { pendingOrdersCount, supportTicketsCount, exceptionCount } = useScope();
+  const { waitingOrders, openTickets, activeRecalls } = useScope();
 
   // Profile Modal State
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -91,7 +91,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
       items: [
         { to: '/', label: 'HQ Command', icon: <LayoutDashboard className="w-4 h-4" />, isCore: true },
         { to: '/overview', label: 'Business Overview', icon: <TrendingUp className="w-4 h-4" />, isCore: true },
-        { to: '/orders', label: 'Orders & Evidence', icon: <ShoppingBag className="w-4 h-4" />, badge: pendingOrdersCount, isCore: true },
+        { to: '/orders', label: 'Orders & Evidence', icon: <ShoppingBag className="w-4 h-4" />, badge: waitingOrders, isCore: true },
         { to: '/inventory', label: 'Inventory & Lots', icon: <Boxes className="w-4 h-4" />, isCore: true },
         { to: '/vendors', label: 'Vendors & Procurement', icon: <Store className="w-4 h-4" />, isCore: true },
         { to: '/procurement', label: 'Procurement Requests', icon: <PackageCheck className="w-4 h-4" />, isCore: true },
@@ -117,9 +117,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
       items: [
         { to: '/crm', label: 'Customer Accounts', icon: <Users className="w-4 h-4" /> },
         { to: '/customer-activity', label: 'Customer Activity', icon: <History className="w-4 h-4" /> },
-        { to: '/support', label: 'Support Desk Inbox', icon: <LifeBuoy className="w-4 h-4" />, badge: supportTicketsCount },
+        { to: '/support', label: 'Support Desk Inbox', icon: <LifeBuoy className="w-4 h-4" />, badge: openTickets },
         { to: '/returns', label: 'Returns & Refunds', icon: <RotateCcw className="w-4 h-4" /> },
-        { to: '/recalls', label: 'Quality & Recalls', icon: <ShieldCheck className="w-4 h-4" />, badge: exceptionCount },
+        { to: '/recalls', label: 'Quality & Recalls', icon: <ShieldCheck className="w-4 h-4" />, badge: activeRecalls?.length },
       ],
     },
     {

@@ -18,7 +18,7 @@ export interface NewOrderAlertPayload {
   created_at: string;
 }
 
-/** Browser-wide signal for pages that don't use TanStack Query for their order data (e.g. HQCommandCenter's local `useState`+`fetch`), so they can refetch instantly too instead of waiting on their own polling interval. */
+/** Browser-wide signal for anything outside the order lists that should refresh when an order arrives (e.g. HQCommandCenter's sales figures). */
 export const NEW_ORDER_EVENT = 'dashboard:new-order';
 
 /** Same, for any order status change / refund update (pages on plain fetch). */

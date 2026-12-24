@@ -9,7 +9,7 @@ import { useScope } from '../context/ScopeContext';
 import { LifeBuoy, MessageSquare, RefreshCw, CheckCircle2, AlertCircle, ShieldAlert } from 'lucide-react';
 
 export const SupportPage: React.FC = () => {
-  const { setSupportTicketsCount, refreshGlobalCounts } = useScope();
+  const { refreshGlobalCounts } = useScope();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,9 +36,7 @@ export const SupportPage: React.FC = () => {
     try {
       const data = await supportService.getTickets();
       setTickets(data);
-
-      const openCount = data.filter((t) => t.status === 'Open' || t.status === 'Escalated' || t.status === 'In Progress').length;
-      setSupportTicketsCount(openCount);
+      refreshGlobalCounts();
     } catch (err: any) {
       console.error('[SupportPage] API Error:', err);
       setError(err.message || 'Unable to fetch support tickets from API (http://localhost:4500)');
@@ -72,10 +70,7 @@ export const SupportPage: React.FC = () => {
     try {
       const updated = await supportService.processRefundOrReplacement(refundModalTicket.id, refundType);
       setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-      
-      const openCount = tickets.filter((t) => (t.id === updated.id ? false : t.status === 'Open' || t.status === 'Escalated' || t.status === 'In Progress')).length;
-      setSupportTicketsCount(openCount);
-      refreshGlobalCounts().catch(() => {});
+      refreshGlobalCounts();
 
       setFeedback({
         type: 'success',

@@ -15,6 +15,7 @@ export interface SupportTicket {
 
 export interface RecallIncident {
   id: string;
+  title: string;
   lotNumber: string;
   reason: string;
   affectedUnits: number;
@@ -29,6 +30,7 @@ export interface RecallIncident {
 // local-dev proxy rather than fabricated outright.
 const adaptRecall = (b: any): RecallIncident => ({
   id: b.id,
+  title: b.title || b.recall_number || 'Recall',
   lotNumber: b.lotNumber || b.lot_number || 'N/A',
   reason: b.reason || '',
   affectedUnits: Number(b.affectedUnits ?? b.affected_units ?? 0),
@@ -52,6 +54,10 @@ const adaptRecall = (b: any): RecallIncident => ({
   createdAt: b.createdAt || b.created_at || new Date().toISOString(),
   notified: b.notified ?? false,
 });
+
+/** The server sends raw statuses (OPEN, IN_PROGRESS, ...), not the labels in `SupportTicket`. */
+const CLOSED_TICKETS = new Set(['RESOLVED', 'CLOSED']);
+export const isOpenTicket = (ticket: { status: string }) => !CLOSED_TICKETS.has(ticket.status.toUpperCase());
 
 export const supportService = {
   async getTickets(): Promise<SupportTicket[]> {

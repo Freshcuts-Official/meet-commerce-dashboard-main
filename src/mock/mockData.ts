@@ -1,4 +1,4 @@
-import { Order, QCReceipt, InventoryLot, Vendor, FinanceSummary, AnalyticsKPI, ExceptionItem, AuditLog } from '../types';
+import { Order, QCReceipt, InventoryLot, Vendor, FinanceSummary, AuditLog } from '../types';
 
 export const mockOrders: Order[] = [
   {
@@ -339,52 +339,6 @@ export const mockFinanceSummary: FinanceSummary = {
     }
   ]
 };
-
-export const mockAnalyticsKPIs: AnalyticsKPI[] = [
-  { title: 'Gross Merchandise Value (GMV)', value: '₹1,48,50,900', change: '+14.2%', isPositive: true, timeframe: 'vs last week' },
-  { title: 'Order SLA Pass Rate', value: '98.6%', change: '+0.8%', isPositive: true, timeframe: 'vs 98.0% target' },
-  { title: 'Inbound QC Acceptance', value: '94.2%', change: '-1.1%', isPositive: false, timeframe: '3 batches held' },
-  { title: 'Avg Cold Chain Storage Temp', value: '2.1 °C', change: 'Optimal', isPositive: true, timeframe: 'Target: 0-4°C' }
-];
-
-export const mockExceptions: ExceptionItem[] = [
-  {
-    id: 'exc-1',
-    title: 'Elevated Receiving Temperature (6.8°C)',
-    type: 'Temperature Risk',
-    severity: 'Critical',
-    location: 'South Mumbai FC - Bay 2',
-    timestamp: '2026-08-07 09:15:00',
-    actionRequired: 'Lot placed in auto-quarantine. Lab swab required before release.'
-  },
-  {
-    id: 'exc-2',
-    title: 'Cutting Evidence Video Pending Verification',
-    type: 'QC Rejection',
-    severity: 'Warning',
-    location: 'Bengaluru Central FC',
-    timestamp: '2026-08-07 19:10:00',
-    actionRequired: 'Order MC-2026-8842 video timestamp mismatch. Requires supervisor review.'
-  },
-  {
-    id: 'exc-3',
-    title: 'Gateway Provider Settlement Timeout',
-    type: 'Payment Exception',
-    severity: 'Warning',
-    location: 'Razorpay / HDFC Provider',
-    timestamp: '2026-08-07 17:15:00',
-    actionRequired: 'Settlement SET-9903 requires manual event reconciliation.'
-  },
-  {
-    id: 'exc-4',
-    title: 'Traceability Chain Audit Check',
-    type: 'Recall Warning',
-    severity: 'Info',
-    location: 'HQ Governance Explorer',
-    timestamp: '2026-08-07 18:00:00',
-    actionRequired: 'Batch BATCH-2026-88 export report generated successfully.'
-  }
-];
 
 export const mockAuditLogs: AuditLog[] = [
   {

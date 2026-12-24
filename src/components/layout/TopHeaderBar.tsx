@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Search, Bell, MapPin, Shield, Check, CheckCircle2, ChevronDown, ShoppingBag, Store, Boxes, Warehouse, X, Menu } from 'lucide-react';
+import { Search, Bell, Shield, Check, CheckCircle2, ChevronDown, ShoppingBag, Store, Boxes, Warehouse, X, Menu } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 import { useScope } from '../../context/ScopeContext';
-import { ScopeLocation, UserRole } from '../../types';
+import { UserRole } from '../../types';
 import { isRouteAllowed, getPrimaryRouteForRole } from '../../utils/permissions';
 import { Modal } from '../common/Modal';
 import { apiClient } from '../../services/apiClient';
 import { ShopSwitcher } from './ShopSwitcher';
 import { LiveOrdersIndicator } from '../domain/LiveOrdersIndicator';
+import { LoadProblem } from '../stores/SalesFigures';
 
 interface TopHeaderBarProps {
   /** Opens the mobile off-canvas nav drawer — only rendered/used below `lg`. */
@@ -20,7 +21,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
   const navigate = useNavigate();
   // A store login has one store and one role: HQ's search and switchers are not for them.
   const { role, setRole, myShopId, myShopName } = useAuth();
-  const { location, setLocation, exceptionCount } = useScope();
+  const { activeRecalls, recallsFailed, refreshGlobalCounts } = useScope();
   
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -34,17 +35,10 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
     lots: [],
     receipts: [],
   });
+  const [searchFailed, setSearchFailed] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const notificationContainerRef = useRef<HTMLDivElement>(null);
-
-  const locations: ScopeLocation[] = [
-    'All Hubs (HQ Global)',
-    'North Delhi Regional Hub',
-    'South Mumbai FC',
-    'Bengaluru Central FC',
-    'Vendor: MeatCraft Farms',
-  ];
 
   const roles: UserRole[] = [
     'HQ Admin',
@@ -67,6 +61,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
       try {
         const res = await apiClient.get<any>('/api/v1/search', { q });
         if (res.success && res.data) {
+          setSearchFailed(false);
           setSearchResults({
             orders: res.data.orders || [],
             vendors: res.data.vendors || [],
@@ -76,6 +71,8 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
         }
       } catch (err) {
         console.warn('Search API error:', err);
+        setSearchFailed(true);
+        setSearchResults({ orders: [], vendors: [], lots: [], receipts: [] });
       }
     }, 200);
 
@@ -141,11 +138,6 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
     }
   };
 
-  const handleScopeChange = (newScope: ScopeLocation) => {
-    setLocation(newScope);
-    localStorage.setItem('mc_scope', newScope);
-  };
-
   const locationPath = useLocation().pathname;
   
   const handleRoleSelect = (selectedRole: UserRole) => {
@@ -209,7 +201,9 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
         {/* Global Search Results Dropdown Popover */}
         {isSearchOpen && searchQuery.trim().length > 0 && (
           <div className="absolute left-0 right-0 top-full mt-2 bg-surface border border-border rounded-[12px] shadow-overlay overflow-hidden z-50 max-h-[75vh] overflow-y-auto">
-            {totalResultsCount === 0 ? (
+            {searchFailed ? (
+              <p className="p-4 text-sm text-muted-foreground">Results could not be loaded. Press Enter to search in Orders.</p>
+            ) : totalResultsCount === 0 ? (
               <div className="p-4 text-center text-xs text-status-neutral">
                 No matching records found for "<span className="font-semibold text-ink">{searchQuery}</span>"
               </div>
@@ -312,27 +306,11 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
         )}
       </div>
 
-      {/* Right Tools: Scope Selector, Role Badge, Notifications */}
+      {/* Right Tools: Shop Switcher, Role Badge, Notifications */}
       <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-        {/* Shop Switcher — real X-Shop-Id scope, distinct from the cosmetic Location Scope Switcher below */}
+        {/* Shop Switcher — real X-Shop-Id scope */}
         {!myShopId && <>
         <ShopSwitcher />
-
-        {/* Location Scope Switcher Dropdown — a cosmetic testing tool, not essential on a phone */}
-        <div className="hidden xl:flex items-center gap-1.5 bg-rose-50 border border-border px-3 py-1.5 rounded-[12px]">
-          <MapPin className="w-4 h-4 text-ink-2 shrink-0" />
-          <select
-            value={location}
-            onChange={(e) => handleScopeChange(e.target.value as ScopeLocation)}
-            className="bg-transparent text-xs font-bold text-ink focus:outline-none cursor-pointer pr-1"
-          >
-            {locations.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
-              </option>
-            ))}
-          </select>
-        </div>
 
         {/* Role Switcher Trigger Button — a testing tool for role-gated access; icon-only on phones */}
         <button
@@ -362,10 +340,11 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
               setIsSearchOpen(false);
             }}
             className="relative p-2 text-status-neutral hover:text-ink hover:bg-rose-50 rounded-[12px] transition-colors cursor-pointer"
-            title="HQ Exception Alerts"
+            title="Active recalls"
+            aria-label="Active recalls"
           >
             <Bell className="w-5 h-5" />
-            {exceptionCount > 0 && (
+            {!!activeRecalls?.length && (
               <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-status-danger rounded-full ring-2 ring-white" />
             )}
           </button>
@@ -373,40 +352,32 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
           {/* Notification Tray Dropdown Panel */}
           {isNotificationOpen && (
             <div className="absolute right-0 mt-2 w-80 bg-surface border border-border rounded-[12px] shadow-overlay p-4 z-50">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
-                <h4 className="text-xs font-bold text-ink">HQ Exception Queue</h4>
-                <span className="text-[10px] font-mono-num bg-status-danger/10 text-status-danger font-bold px-2 py-0.5 rounded-full">
-                  {exceptionCount} Alerts
-                </span>
-              </div>
-              <div className="space-y-2 text-xs">
-                {exceptionCount > 0 ? (
-                  <>
-                    <div
-                      onClick={() => {
-                        setIsNotificationOpen(false);
-                        navigate('/warehouse/receiving');
-                      }}
-                      className="p-2 bg-rose-50 hover:bg-rose-100/60 rounded-[12px] border border-border cursor-pointer transition-colors"
-                    >
-                      <p className="font-bold text-status-danger">Elevated Receiving Temp (6.8°C)</p>
-                      <p className="text-[11px] text-status-neutral mt-0.5">South Mumbai FC • Bay 2 — Click to Inspect</p>
-                    </div>
-                    <div
-                      onClick={() => {
-                        setIsNotificationOpen(false);
-                        navigate('/orders?q=MC-2026-8842');
-                      }}
-                      className="p-2 bg-rose-50 hover:bg-rose-100/60 rounded-[12px] border border-border cursor-pointer transition-colors"
-                    >
-                      <p className="font-bold text-status-warning">Video Evidence Pending Review</p>
-                      <p className="text-[11px] text-status-neutral mt-0.5">Order MC-2026-8842 — Click to Moderating</p>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-center text-status-neutral py-2">No active exceptions in queue</p>
-                )}
-              </div>
+              <h4 className="pb-2 text-sm font-bold text-ink">Active recalls</h4>
+              {recallsFailed ? (
+                <LoadProblem onRetry={refreshGlobalCounts} />
+              ) : !activeRecalls ? (
+                <p className="text-sm text-muted-foreground">Loading…</p>
+              ) : activeRecalls.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No active recalls.</p>
+              ) : (
+                <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+                  {activeRecalls.map((recall) => (
+                    <li key={recall.id}>
+                      <button
+                        type="button"
+                        className="w-full py-2.5 text-left text-sm hover:bg-accent"
+                        onClick={() => {
+                          setIsNotificationOpen(false);
+                          navigate('/recalls');
+                        }}
+                      >
+                        <span className="block font-bold text-ink">{recall.title}</span>
+                        <span className="block text-muted-foreground">{recall.reason}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>

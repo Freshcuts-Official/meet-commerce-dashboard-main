@@ -41,13 +41,13 @@ export const ProtectedRoute: React.FC = () => {
   // reset — the moment the session ends, and keyed so a different user can
   // never inherit it.
   return (
-    <ScopeProvider key={userId ?? 'session'}>
-      <ShopScopeProvider>
+    <ShopScopeProvider key={userId ?? 'session'}>
+      <ScopeProvider>
         <StoreProvider>
           <Outlet />
         </StoreProvider>
-      </ShopScopeProvider>
-    </ScopeProvider>
+      </ScopeProvider>
+    </ShopScopeProvider>
   );
 };
 

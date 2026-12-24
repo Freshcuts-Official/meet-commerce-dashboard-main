@@ -9,7 +9,7 @@ import { useScope } from '../context/ScopeContext';
 import { ShieldCheck, AlertOctagon, PhoneCall, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export const RecallsPage: React.FC = () => {
-  const { setExceptionCount, refreshGlobalCounts } = useScope();
+  const { refreshGlobalCounts } = useScope();
   const [recalls, setRecalls] = useState<RecallIncident[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,9 +33,7 @@ export const RecallsPage: React.FC = () => {
     try {
       const data = await supportService.getRecalls();
       setRecalls(data);
-
-      const activeCount = data.filter((r) => r.status === 'Active' || r.severity === 'High' || r.severity === 'Critical').length;
-      setExceptionCount(activeCount);
+      refreshGlobalCounts();
     } catch (err: any) {
       console.error('[RecallsPage] API Error:', err);
       setError(err.message || 'Unable to fetch quality recalls from API (http://localhost:4500)');
@@ -50,10 +48,7 @@ export const RecallsPage: React.FC = () => {
     try {
       const updated = await supportService.issueEmergencyQuarantine(selectedRecallForQuarantine.id);
       setRecalls((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-
-      const activeCount = recalls.filter((r) => (r.id === updated.id ? false : r.status === 'Active')).length;
-      setExceptionCount(activeCount);
-      refreshGlobalCounts().catch(() => {});
+      refreshGlobalCounts();
 
       setFeedback({
         type: 'success',
