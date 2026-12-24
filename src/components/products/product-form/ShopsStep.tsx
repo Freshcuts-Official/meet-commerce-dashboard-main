@@ -16,7 +16,7 @@ export function ShopsStep({ form, rows, errors, onChange }: ShopsStepProps) {
   return (
     <>
       <StepHeading title="Where will you sell it?" hint="Customers only see it in the shops you switch on." />
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">No active shops yet.</p>}
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">No shops yet.</p>}
       <div className="divide-y divide-border border-y border-border">
         {rows.map((row) => {
           const resolved = resolvePrice({

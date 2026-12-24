@@ -68,7 +68,7 @@ interface SidebarNavProps {
 }
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose }) => {
-  const { role, userName, userEmail, userPhone, userDesignation, updateProfile, logout } = useAuth();
+  const { myShopId, role, userName, userEmail, userPhone, userDesignation, updateProfile, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -108,7 +108,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
         { to: '/categories', label: 'Categories', icon: <Tags className="w-4 h-4" /> },
         { to: '/delivery', label: 'Riders & Dispatch', icon: <Truck className="w-4 h-4" /> },
         { to: '/riders', label: 'Rider Management', icon: <Users className="w-4 h-4" /> },
-        { to: '/shops', label: 'Shops & Warehouses', icon: <Store className="w-4 h-4" /> },
+        { to: '/shops', label: 'Stores', icon: <Store className="w-4 h-4" /> },
         { to: '/coverage-map', label: 'Coverage Map', icon: <MapPinned className="w-4 h-4" /> },
       ],
     },
@@ -201,6 +201,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
     return name.substring(0, 2).toUpperCase();
   };
 
+  // Locked HQ pages mean nothing to someone who works at one store.
+  const visibleGroups = myShopId
+    ? [{
+        title: 'YOUR STORE',
+        items: groups
+          .flatMap((group) => group.items)
+          .filter((item) => isRouteAllowed(item.to, role))
+          .map((item) => (item.to === '/' ? { ...item, label: 'Home' } : item)),
+      }]
+    : groups;
+
   return (
     <aside
       className={clsx(
@@ -216,7 +227,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
           <BrandLogo className="h-8" />
           <div className="min-w-0 flex-1 truncate">
             <h1 className="font-extrabold text-ink text-sm tracking-tight leading-none truncate">FreshCuts</h1>
-            <p className="text-[10px] text-muted-foreground font-semibold mt-0.5 tracking-wider truncate">ENTERPRISE HQ</p>
+            <p className="text-[10px] text-muted-foreground font-semibold mt-0.5 tracking-wider truncate">{myShopId ? 'STORE' : 'ENTERPRISE HQ'}</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -236,7 +247,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ isOpen = false, onClose 
 
       {/* Navigation Sections */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-        {groups.map((group, groupIdx) => (
+        {visibleGroups.map((group, groupIdx) => (
           <div key={groupIdx}>
             <div className="px-3 mb-2 text-[10px] font-bold tracking-wider text-muted-foreground uppercase truncate">
               {group.title}

@@ -36,6 +36,8 @@ interface ShopProductsTabProps {
   shopName?: string
 }
 
+const PAGE_SIZE = 50
+
 export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOverride }: ShopProductsTabProps = {}) {
   const { activeShopId: contextShopId, activeShop } = useShopScope()
   const { role } = useAuth()
@@ -43,10 +45,11 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
   const activeShopName = shopNameOverride ?? activeShop?.name
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebounce(search, 300)
+  const [page, setPage] = useState(1)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingShopProduct, setEditingShopProduct] = useState<ShopProduct | null>(null)
 
-  const { data, isLoading } = useShopProducts(activeShopId, { search: debouncedSearch || undefined, limit: 50 })
+  const { data, isLoading } = useShopProducts(activeShopId, { search: debouncedSearch || undefined, page, limit: PAGE_SIZE })
   const deleteShopProduct = useDeleteShopProduct(activeShopId)
 
   if (!activeShopId) {
@@ -87,7 +90,7 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             placeholder="Search this shop's products…"
             className="pl-8"
           />
@@ -210,6 +213,18 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
           </TableBody>
         </Table>
       </div>
+
+      {(data?.total ?? 0) > PAGE_SIZE && (
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <span className="text-muted-foreground">
+            {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, data?.total ?? 0)} of {data?.total}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={page * PAGE_SIZE >= (data?.total ?? 0)} onClick={() => setPage(page + 1)}>Next</Button>
+          </div>
+        </div>
+      )}
 
       {activeShopId && (
         <ShopProductFormDialog

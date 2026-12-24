@@ -54,7 +54,8 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
   const createProduct = useCreateProduct()
   const updateProduct = useUpdateProduct()
 
-  const shops = useMemo(() => allShops.filter((s) => s.is_active), [allShops])
+  // Paused stores too: a new one is stocked before it opens.
+  const shops = useMemo(() => allShops.map((s) => (s.is_active ? s : { ...s, name: `${s.name} (paused)` })), [allShops])
   const categories = (allCategories ?? []).filter((c) => c.category_type !== "BUNDLE")
 
   // The product passed in is usually a list row without description, photos,

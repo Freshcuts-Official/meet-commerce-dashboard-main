@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthContext"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
@@ -103,9 +104,12 @@ export function StoreProvider({
   const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const queryClient = useQueryClient()
+  const { myShopId } = useAuth()
 
   // Prefetch all stores' tabs on mount so store switches are instant from cache
   useEffect(() => {
+    // Themes belong to HQ; a store login may not read them.
+    if (myShopId) return
     ALL_STORE_KEYS.forEach(storeKey => {
       queryClient.prefetchQuery({
         queryKey: ["theme-tabs", { store_key: storeKey, status: "active" }],
@@ -113,7 +117,7 @@ export function StoreProvider({
         staleTime: 120_000,
       })
     })
-  }, [queryClient])
+  }, [queryClient, myShopId])
 
   const setActiveStoreKey = useCallback((key: ThemeStoreKey) => {
     if (key === activeStoreKey) return

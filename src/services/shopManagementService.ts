@@ -30,8 +30,12 @@ export interface Shop {
   bank_holder_name: string | null;
   gst_number: string | null;
   pan_number: string | null;
+  /** Live figures; present on the list, not on a single shop. */
   total_orders: number;
   total_revenue: string | number;
+  open_orders?: number;
+  staff_count?: number;
+  product_count?: number;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -64,9 +68,10 @@ export interface ShopCreateInput {
   bank_holder_name?: string;
   gst_number?: string;
   pan_number?: string;
+  is_active?: boolean;
 }
 
-export type ShopUpdateInput = Partial<ShopCreateInput> & { is_active?: boolean; is_verified?: boolean };
+export type ShopUpdateInput = Partial<ShopCreateInput> & { is_verified?: boolean };
 
 // Two shapes accepted by POST /api/v1/shops/:shopId/staff (see backend
 // shop-staff.schema.js) — attach an existing user, or provision a new one.
@@ -101,42 +106,76 @@ export interface ShopStaff {
   created_at: string;
 }
 
-export interface ShopFinancialPeriod {
+export type StaffCreated = ShopStaff & { temp_password?: string; existing_account?: boolean };
+
+export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'PAID' | 'HELD';
+
+/** One settled day. Weekly and monthly rows repeat the same money: never mix them. */
+export interface DailyPayout {
   id: string;
-  shop_id: string;
-  period_type: string;
   period_start: string;
-  period_end: string;
   gross_revenue: string | number;
-  net_revenue: string | number;
   total_orders: number;
   platform_commission: string | number;
+  delivery_costs: string | number;
+  refund_amount: string | number;
   payout_amount: string | number;
-  payout_status: string;
+  payout_status: PayoutStatus;
   paid_at: string | null;
 }
 
-export interface ShopTransaction {
+export interface LedgerEntry {
   id: string;
-  shop_id: string;
   type: string;
   amount: string | number;
-  balance_after: string | number;
-  direction: 'CREDIT' | 'DEBIT';
-  status: string;
+  direction: 'CREDIT' | 'DEBIT' | null;
   description: string | null;
+  order_number: string | null;
   created_at: string;
 }
 
-export interface ShopProductRow {
-  id: string;
-  shop_id: string;
-  price: string | number;
-  sale_price: string | number | null;
-  stock_quantity: number;
-  is_available: boolean;
-  approval_status: string;
-  product: { id: string; name: string | null; sku: string | null; category_name: string | null };
+export interface Paged<T> {
+  items: T[];
+  total: number;
+}
+
+export interface ShopBlockers {
+  open_orders: number;
+  scheduled_orders: number;
+  bulk_orders: number;
+  supply_orders: number;
+  pending_refunds: number;
+}
+
+export interface ShopSummary extends ShopBlockers {
+  all_orders: number;
+  staff_total: number;
+  staff_active: number;
+  riders: number;
+  customers: number;
+  products: number;
+  available_products: number;
+  low_stock: number;
+  out_of_stock: number;
+  units: number;
+  stock_value: number;
+  uncosted_products: number;
+  pending_payout: number;
+  held_payout: number;
+  paid_payout: number;
+  last_settled_day: string | null;
+  recent_orders: {
+    id: string;
+    order_number: string;
+    status: string;
+    payment_method: string | null;
+    payment_status: string | null;
+    total_payable: number;
+    created_at: string;
+    customer_name: string | null;
+  }[];
+  blockers: ShopBlockers;
+  can_delete: boolean;
 }
 
 // GET /api/v1/shops returns { shops: [...], total, page, limit } — NOT a
@@ -145,9 +184,18 @@ export interface ShopProductRow {
 // selector in mini-phase 2).
 export const shopManagementService = {
   async getShops(): Promise<Shop[]> {
-    const res = await apiClient.get<{ shops: Shop[] }>('/api/v1/shops');
-    if (res.success && res.data && Array.isArray(res.data.shops)) return res.data.shops;
-    throw new Error('Failed to fetch shops');
+    const shops: Shop[] = [];
+    for (let page = 1; ; page++) {
+      const res = await apiClient.get<{ shops: Shop[]; total: number }>('/api/v1/shops', { page, limit: 100 });
+      if (!res.success || !Array.isArray(res.data?.shops)) throw new Error('Failed to fetch shops');
+      shops.push(...res.data.shops);
+      if (res.data.shops.length === 0 || shops.length >= res.data.total) return shops;
+    }
+  },
+
+  async getSummary(id: string): Promise<ShopSummary> {
+    const res = await apiClient.get<ShopSummary>(`/api/v1/shops/${id}/summary`);
+    return res.data;
   },
 
   async getShop(id: string): Promise<Shop> {
@@ -180,13 +228,13 @@ export const shopManagementService = {
   },
 
   async getStaff(shopId: string): Promise<ShopStaff[]> {
-    const res = await apiClient.get<{ staff: ShopStaff[] }>(`/api/v1/shops/${shopId}/staff`);
+    const res = await apiClient.get<{ staff: ShopStaff[] }>(`/api/v1/shops/${shopId}/staff`, { limit: 100 });
     if (res.success && res.data) return res.data.staff;
     throw new Error('Failed to fetch shop staff');
   },
 
-  async createStaff(shopId: string, input: ShopStaffCreateInput): Promise<ShopStaff & { temp_password?: string }> {
-    const res = await apiClient.post<{ staff: ShopStaff & { temp_password?: string } } | (ShopStaff & { temp_password?: string })>(
+  async createStaff(shopId: string, input: ShopStaffCreateInput): Promise<StaffCreated> {
+    const res = await apiClient.post<{ staff: StaffCreated } | StaffCreated>(
       `/api/v1/shops/${shopId}/staff`,
       input
     );
@@ -215,21 +263,32 @@ export const shopManagementService = {
     throw new Error(res.message || 'Failed to reset password');
   },
 
-  async getFinancials(shopId: string): Promise<ShopFinancialPeriod[]> {
-    const res = await apiClient.get<{ items: ShopFinancialPeriod[] }>('/api/v1/shop-financials', undefined, { 'X-Shop-Id': shopId });
-    if (res.success && res.data) return res.data.items;
-    throw new Error('Failed to fetch shop financials');
+  async getDailyPayouts(shopId: string, page = 1, limit = 10): Promise<Paged<DailyPayout>> {
+    const res = await apiClient.get<Paged<DailyPayout>>(
+      '/api/v1/shop-financials', { period_type: 'DAILY', page, limit }, { 'X-Shop-Id': shopId });
+    return res.data;
   },
 
-  async getTransactions(shopId: string): Promise<ShopTransaction[]> {
-    const res = await apiClient.get<{ items: ShopTransaction[] }>('/api/v1/shop-transactions', undefined, { 'X-Shop-Id': shopId });
-    if (res.success && res.data) return res.data.items;
-    throw new Error('Failed to fetch shop transactions');
+  async markPayoutPaid(shopId: string, payoutId: string): Promise<void> {
+    await apiClient.post(`/api/v1/admin/finance/shops/${shopId}/payouts/${payoutId}/mark-paid`);
   },
 
-  async getProducts(shopId: string): Promise<ShopProductRow[]> {
-    const res = await apiClient.get<{ items: ShopProductRow[] }>('/api/v1/shop-products', undefined, { 'X-Shop-Id': shopId });
-    if (res.success && res.data) return res.data.items;
-    throw new Error('Failed to fetch shop products');
+  async holdPayout(payoutId: string): Promise<void> {
+    await apiClient.post(`/api/v1/shop-financials/${payoutId}/payout-hold`);
+  },
+
+  async releasePayout(payoutId: string): Promise<void> {
+    await apiClient.post(`/api/v1/shop-financials/${payoutId}/payout-release`);
+  },
+
+  async getLedger(shopId: string, page: number, direction?: 'CREDIT' | 'DEBIT'): Promise<Paged<LedgerEntry>> {
+    const res = await apiClient.get<LedgerEntry[]>(
+      '/api/v1/shop-finance/transactions', { page, limit: 20, direction }, { 'X-Shop-Id': shopId });
+    // This endpoint puts `total` beside `data`, not inside it.
+    return { items: res.data, total: (res as { total?: number }).total ?? res.data.length };
+  },
+
+  downloadLedger(shopId: string): Promise<Blob> {
+    return apiClient.getBlob('/api/v1/shop-finance/export', undefined, { 'X-Shop-Id': shopId });
   },
 };

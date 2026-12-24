@@ -1,6 +1,6 @@
 import React, { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from 'sonner';
 import { MainLayout } from './components/layout/MainLayout';
 import { ProtectedRoute, RoleRoute } from './components/auth/ProtectedRoute';
@@ -43,6 +43,7 @@ const RetentionPage = lazy(() => import('./pages/RetentionPage').then((m) => ({ 
 const AbandonedCartsPage = lazy(() => import('./pages/AbandonedCartsPage'));
 const PlatformPage = lazy(() => import('./pages/PlatformPage').then((m) => ({ default: m.PlatformPage })));
 const MerchandisingPage = lazy(() => import('./pages/MerchandisingPage').then((m) => ({ default: m.MerchandisingPage })));
+const StoreHomePage = lazy(() => import('./pages/StoreHomePage').then((m) => ({ default: m.StoreHomePage })));
 const ShopsPage = lazy(() => import('./pages/ShopsPage').then((m) => ({ default: m.ShopsPage })));
 const CoverageMapPage = lazy(() => import('./pages/CoverageMapPage').then((m) => ({ default: m.CoverageMapPage })));
 const StoreDetailPage = lazy(() => import('./pages/StoreDetailPage').then((m) => ({ default: m.StoreDetailPage })));
@@ -60,6 +61,8 @@ const WhatsAppPage = lazy(() => import('./pages/WhatsAppPage'));
 const WhatsAppInboxPage = lazy(() => import('./pages/WhatsAppInboxPage'));
 import { LoginPage } from './pages/LoginPage';
 
+const HomePage = () => (useAuth().myShopId ? <StoreHomePage /> : <HQCommandCenter />);
+
 export const App: React.FC = () => {
   return (
     <AuthProvider>
@@ -73,7 +76,7 @@ export const App: React.FC = () => {
               <Route element={<MainLayout />}>
                 <Route element={<RoleRoute />}>
                   {/* Core Modules */}
-                  <Route index element={<HQCommandCenter />} />
+                  <Route index element={<HomePage />} />
                   <Route path="orders" element={<OrdersPage />} />
                   <Route path="inventory" element={<InventoryPage />} />
                   <Route path="vendors" element={<VendorsPage />} />

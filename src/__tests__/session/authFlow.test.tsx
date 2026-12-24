@@ -67,8 +67,8 @@ async function bootApp() {
 
 const signIn = async (user: FakeUser) => {
   fireEvent.change(screen.getByPlaceholderText('admin@freshcuts.in'), { target: { value: user.email } });
-  fireEvent.change(screen.getByPlaceholderText('Local password'), { target: { value: user.password } });
-  fireEvent.click(screen.getByRole('button', { name: /enter hq console/i }));
+  fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: user.password } });
+  fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 };
 
 beforeEach(() => {
@@ -114,7 +114,7 @@ describe('startup', () => {
 
     render(<Tree />);
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(window.location.pathname).toBe('/login');
     expect(screen.getByRole('status').textContent).toMatch(/session has expired/i);
     expect(calls.filter((c) => c.path.includes('/admin/auth/me'))).toHaveLength(0);
@@ -129,7 +129,7 @@ describe('startup', () => {
 
     render(<Tree />);
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByTestId('page-home')).toBeNull();
     expect(localStorage.getItem('mc_access_token')).toBeNull();
@@ -143,7 +143,7 @@ describe('startup', () => {
 
     render(<Tree />);
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(screen.getByRole('status').textContent).toMatch(/session has expired/i);
     expect(screen.queryByTestId('page-home')).toBeNull();
     expect(localStorage.getItem('mc_access_token')).toBeNull();
@@ -161,7 +161,7 @@ describe('startup', () => {
 
     await screen.findByText(/can't reach the server/i);
     expect(screen.queryByTestId('page-home')).toBeNull();
-    expect(screen.queryByRole('button', { name: /enter hq console/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^sign in$/i })).toBeNull();
     expect(localStorage.getItem('mc_access_token')).toBe(token); // session NOT classified as expired
     expect(window.location.pathname).toBe('/');
 
@@ -230,7 +230,7 @@ describe('login', () => {
     await act(async () => {
       await (await import('../../services/apiClient')).apiClient.get('/api/v1/other').catch(() => {});
     });
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
 
     // Issue a fresh session for the same user and sign in again.
     await signIn(ROOT);
@@ -258,7 +258,7 @@ describe('session dies while the dashboard is open', () => {
       await apiClient.get('/api/v1/anything').catch(() => {});
     });
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(window.location.pathname).toBe('/login');
     expect(screen.queryByText('Sign out')).toBeNull();
     expect(screen.queryByTestId('page-home')).toBeNull();
@@ -286,7 +286,7 @@ describe('session dies while the dashboard is open', () => {
       await Promise.allSettled(Array.from({ length: 12 }, (_, i) => apiClient.get(`/api/v1/p${i}`)));
     });
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(ended).toHaveBeenCalledTimes(1);
     expect(pushState.mock.calls.filter(([, , url]) => String(url).includes('/login'))).toHaveLength(1);
   });
@@ -339,7 +339,7 @@ describe('Sign out', () => {
     backend.revokeAll();
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(window.location.pathname).toBe('/login');
     expect(screen.queryByRole('status')).toBeNull(); // deliberate sign-out ≠ "expired" notice
     expect(Object.keys(localStorage).filter((k) => k.startsWith('mc_'))).toEqual([]);
@@ -356,14 +356,14 @@ describe('Sign out', () => {
     await screen.findByTestId('page-shops');
 
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
 
     await act(async () => {
       window.history.back(); // → /shops (protected)
       await new Promise((r) => setTimeout(r, 50));
     });
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(window.location.pathname).toBe('/login');
     expect(screen.queryByTestId('page-shops')).toBeNull();
     expect(screen.queryByText('Sign out')).toBeNull();
@@ -385,7 +385,7 @@ describe('user switch: A → sign out → B', () => {
     expect(screen.getByTestId('probe-user').textContent).toContain('Ada Admin|Finance Lead');
 
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(getActiveShopId()).toBeNull();
 
@@ -420,7 +420,7 @@ describe('cross-tab', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'mc_access_token', storageArea: localStorage }));
     });
 
-    await screen.findByRole('button', { name: /enter hq console/i });
+    await screen.findByRole('button', { name: /^sign in$/i });
     expect(screen.queryByTestId('page-home')).toBeNull();
   });
 });

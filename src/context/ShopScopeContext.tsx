@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { shopManagementService, Shop } from '../services/shopManagementService';
+import { useAuth } from './AuthContext';
 import { getActiveShopId, setActiveShopId as setApiClientActiveShopId } from '../services/apiClient';
 
 interface ShopScopeContextType {
@@ -19,11 +20,22 @@ export const ShopScopeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [isLoading, setIsLoading] = useState(true);
   const [activeShopId, setActiveShopIdState] = useState<string | null>(() => getActiveShopId());
 
+  const { myShopId } = useAuth();
+
   const refreshShops = async () => {
+    // A store login is pinned to its own store by the server and may not list
+    // the others.
+    if (myShopId) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const list = await shopManagementService.getShops();
       setShops(list);
+      // A store deleted since would make the server refuse every request.
+      const current = getActiveShopId();
+      if (current && !list.some((s) => s.id === current)) setActiveShop(null);
     } catch (err) {
       console.warn('[ShopScopeContext] Failed to fetch shops:', err);
     } finally {

@@ -18,7 +18,8 @@ interface TopHeaderBarProps {
 
 export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
   const navigate = useNavigate();
-  const { role, setRole } = useAuth();
+  // A store login has one store and one role: HQ's search and switchers are not for them.
+  const { role, setRole, myShopId, myShopName } = useAuth();
   const { location, setLocation, exceptionCount } = useScope();
   
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
@@ -175,7 +176,8 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
       </div>
 
       {/* Global Search Bar — hidden on phones; every list page has its own search field too */}
-      <div className="hidden md:flex items-center gap-4 flex-1 max-w-md relative" ref={searchContainerRef}>
+      {myShopId && <p className="min-w-0 flex-1 truncate px-2 text-sm font-bold">{myShopName}</p>}
+      <div className={`${myShopId ? 'hidden' : 'hidden md:flex'} items-center gap-4 flex-1 max-w-md relative`} ref={searchContainerRef}>
         <form onSubmit={handleSearchSubmit} className="relative w-full">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-status-neutral" />
           <input
@@ -313,6 +315,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
       {/* Right Tools: Scope Selector, Role Badge, Notifications */}
       <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* Shop Switcher — real X-Shop-Id scope, distinct from the cosmetic Location Scope Switcher below */}
+        {!myShopId && <>
         <ShopSwitcher />
 
         {/* Location Scope Switcher Dropdown — a cosmetic testing tool, not essential on a phone */}
@@ -344,6 +347,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
           <span className="hidden sm:inline">{role}</span>
           <ChevronDown className="w-3 h-3 ml-0.5 hidden sm:inline" />
         </button>
+        </>}
 
         {/* Real-time order socket status — proves the live connection this
             component's own new-order sound/toast/list-refresh depend on is
@@ -351,7 +355,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMenu }) => {
         <LiveOrdersIndicator />
 
         {/* Notification Bell Container */}
-        <div className="relative" ref={notificationContainerRef}>
+        <div className={myShopId ? 'hidden' : 'relative'} ref={notificationContainerRef}>
           <button
             onClick={() => {
               setIsNotificationOpen(!isNotificationOpen);

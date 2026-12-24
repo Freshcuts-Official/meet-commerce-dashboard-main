@@ -20,6 +20,7 @@ interface RawUser {
   phone?: string | null;
   platform_role?: string | null;
   platformRole?: string | null;
+  force_password_change?: boolean;
 }
 
 /** The one active shop assignment for a shop-staff session — `shops[0]`
@@ -160,57 +161,90 @@ export function retryRestore(): Promise<void> {
 
 // ── login / logout ─────────────────────────────────────────────────────────
 
+interface PendingSignIn {
+  token: string;
+  user: RawUser;
+  shops: RawShopAssignment[];
+}
+
 export type LoginResult =
   | { ok: true }
+  /** Signed in with a password someone else created: they must choose their own. */
+  | { ok: false; kind: 'choose-password'; currentPassword: string; pending: PendingSignIn }
+  /** Works at several stores: they must pick one. */
+  | { ok: false; kind: 'choose-store'; pending: PendingSignIn }
   | { ok: false; kind: 'credentials' | 'network' | 'server'; message: string };
+
+export const MIN_PASSWORD_LENGTH = 12;
+
+function failure(err: unknown, fallback: string): LoginResult {
+  if (err instanceof ApiError) {
+    if (err.isNetworkError) return { ok: false, kind: 'network', message: err.message };
+    if (err.status !== null && err.status >= 500) {
+      return { ok: false, kind: 'server', message: 'The server had a problem signing you in. Please try again shortly.' };
+    }
+    if (err.code === 'NO_ACTIVE_SHOP_ASSIGNMENTS') {
+      return { ok: false, kind: 'credentials', message: 'Your sign-in is off, or your store is paused. Ask your manager.' };
+    }
+    return { ok: false, kind: 'credentials', message: err.message };
+  }
+  return { ok: false, kind: 'server', message: fallback };
+}
+
+/** Starts the session, or says what the person still has to choose. */
+function finishSignIn(pending: PendingSignIn): LoginResult {
+  const platformRole = pending.user.platform_role ?? pending.user.platformRole;
+  if (!platformRole && pending.shops.length > 1) return { ok: false, kind: 'choose-store', pending };
+  const shop = platformRole ? null : (pending.shops[0] ?? null);
+  sessionManager.begin(pending.token, toSessionUser(pending.user, shop), roleLabelFromPlatformRole(platformRole, shop?.shop_role));
+  return { ok: true };
+}
 
 export async function loginWithPassword(email: string, password: string): Promise<LoginResult> {
   try {
-    const res = await apiClient.request<{
-      accessToken?: string;
-      user?: RawUser;
-      shops?: RawShopAssignment[];
-      requiresShopSelection?: boolean;
-    }>('POST', LOGIN_PATH, {
-      body: { email, password },
-      skipAuth: true,
-    });
+    const res = await apiClient.request<{ accessToken?: string; user?: RawUser; shops?: RawShopAssignment[] }>(
+      'POST', LOGIN_PATH, { body: { email, password }, skipAuth: true });
     const token = res.data?.accessToken;
     if (!res.success || !token) {
       return { ok: false, kind: 'server', message: 'Sign-in failed. Please try again.' };
     }
-    if (res.data.requiresShopSelection) {
-      // This account is assigned to 2+ shops — the backend correctly
-      // issues only a 5-minute STORE_PENDING token that can call nothing
-      // but `/admin/auth/select-shop`, which this dashboard has no UI
-      // for yet. Treating that as a normal login used to silently
-      // "succeed" with a token that would fail on the very next request
-      // (or hard-expire within minutes) — refuse cleanly instead.
-      return {
-        ok: false,
-        kind: 'server',
-        message:
-          'This account is assigned to more than one shop. Multi-shop sign-in isn’t supported here yet — ask HQ to assign a single shop, or sign in from a device that supports shop selection.',
-      };
+    const pending = { token, user: res.data.user ?? { email }, shops: res.data.shops ?? [] };
+    if (pending.user.force_password_change) {
+      return { ok: false, kind: 'choose-password', currentPassword: password, pending };
     }
-    const user = res.data.user ?? { email };
-    const shopAssignment = res.data.shops?.[0] ?? null;
-    const platformRole = user.platform_role ?? user.platformRole;
-    sessionManager.begin(
-      token,
-      toSessionUser(user, shopAssignment),
-      roleLabelFromPlatformRole(platformRole, shopAssignment?.shop_role),
-    );
-    return { ok: true };
+    return finishSignIn(pending);
   } catch (err) {
-    if (err instanceof ApiError) {
-      if (err.isNetworkError) return { ok: false, kind: 'network', message: err.message };
-      if (err.status !== null && err.status >= 500) {
-        return { ok: false, kind: 'server', message: 'The server had a problem signing you in. Please try again shortly.' };
-      }
-      return { ok: false, kind: 'credentials', message: err.message };
-    }
-    return { ok: false, kind: 'server', message: 'Sign-in failed. Please try again.' };
+    return failure(err, 'Sign-in failed. Please try again.');
+  }
+}
+
+// Both calls below run before there is a session, with the token from the
+// login reply. `skipAuth` keeps a failure from being treated as a session that
+// expired.
+
+export async function choosePassword(pending: PendingSignIn, currentPassword: string, newPassword: string): Promise<LoginResult> {
+  try {
+    const res = await apiClient.request<{ accessToken: string }>('POST', '/api/v1/admin/auth/change-password', {
+      body: { currentPassword, newPassword },
+      skipAuth: true,
+      headers: { Authorization: `Bearer ${pending.token}` },
+    });
+    return finishSignIn({ ...pending, token: res.data.accessToken });
+  } catch (err) {
+    return failure(err, 'Your password was not saved. Please try again.');
+  }
+}
+
+export async function chooseStore(pending: PendingSignIn, shop: RawShopAssignment): Promise<LoginResult> {
+  try {
+    const res = await apiClient.request<{ accessToken: string }>('POST', '/api/v1/admin/auth/select-shop', {
+      body: { shop_id: shop.shop_id },
+      skipAuth: true,
+      headers: { Authorization: `Bearer ${pending.token}` },
+    });
+    return finishSignIn({ ...pending, token: res.data.accessToken, shops: [shop] });
+  } catch (err) {
+    return failure(err, 'That store could not be opened. Please try again.');
   }
 }
 

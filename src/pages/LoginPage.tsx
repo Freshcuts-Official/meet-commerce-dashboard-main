@@ -5,6 +5,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { SessionLoadingScreen } from '../components/auth/SessionScreens';
+import { ChoosePasswordStep, ChooseStoreStep } from '../components/auth/SignInSteps';
+import type { LoginResult } from '../services/authSession';
 import { SESSION_EXPIRED_MESSAGE } from '../services/apiClient';
 
 /** `from` comes from router state; only ever resume to an in-app path. */
@@ -18,6 +20,7 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [next, setNext] = useState<LoginResult | null>(null);
 
   // A session that just ended (expired/logout) can leave error toasts from
   // in-flight requests behind; the login screen explains it instead.
@@ -40,7 +43,9 @@ export const LoginPage: React.FC = () => {
     const result = await login(email.trim(), password);
     setIsSubmitting(false);
     // On success the session flips to `authenticated` and the redirect above runs.
-    if (!result.ok) setError(result.message);
+    if (result.ok) return;
+    if ('message' in result) setError(result.message);
+    else setNext(result);
   };
 
   return (
@@ -52,13 +57,13 @@ export const LoginPage: React.FC = () => {
               <BrandLogo className="h-11" />
               <div>
                 <p className="text-sm font-black tracking-[0.2em] text-ink">FRESHCUTS</p>
-                <p className="text-[10px] font-bold tracking-[0.24em] text-muted-foreground">LOCAL HQ CONSOLE</p>
+                <p className="text-[10px] font-bold tracking-[0.24em] text-muted-foreground">DASHBOARD</p>
               </div>
             </div>
             <div className="mt-24 max-w-md">
               <p className="text-xs font-black tracking-[0.24em] text-muted-foreground">OPERATIONS CORE</p>
               <h1 className="mt-4 text-5xl font-black leading-[0.96] tracking-tight text-ink">See the whole cold-chain at a glance.</h1>
-              <p className="mt-6 text-sm leading-7 text-ink-2">Use the local seeded workspace to explore orders, warehouse QC, inventory lots, vendors, finance, and governance with real API-backed data.</p>
+              <p className="mt-6 text-sm leading-7 text-ink-2">Orders, stock, stores and money in one place.</p>
             </div>
           </div>
         </section>
@@ -68,9 +73,15 @@ export const LoginPage: React.FC = () => {
             <BrandLogo className="h-10" />
             <p className="text-sm font-black tracking-[0.18em]">FRESHCUTS</p>
           </div>
-          <p className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">HQ access</p>
-          <h2 className="mt-3 text-3xl font-black tracking-tight">Sign in to the local console</h2>
-          <p className="mt-3 text-sm leading-6 text-ink-2">Use one of the seeded local admin accounts to inspect role-based dashboard access.</p>
+          {next && !next.ok && next.kind === 'choose-password' ? (
+            <ChoosePasswordStep step={next} onResult={setNext} />
+          ) : next && !next.ok && next.kind === 'choose-store' ? (
+            <ChooseStoreStep step={next} onResult={setNext} />
+          ) : (
+          <>
+          <p className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">FreshCuts dashboard</p>
+          <h2 className="mt-3 text-3xl font-black tracking-tight">Sign in</h2>
+          <p className="mt-3 text-sm leading-6 text-ink-2">Use the email and password you were given.</p>
 
           <form onSubmit={handleSubmit} className="mt-9 space-y-5">
             <label className="block">
@@ -84,7 +95,7 @@ export const LoginPage: React.FC = () => {
               <span className="mb-2 block text-xs font-black uppercase tracking-[0.12em] text-muted-foreground">Password</span>
               <span className="flex items-center gap-3 rounded-2xl border border-border bg-white px-4 focus-within:border-rose-400 focus-within:ring-4 focus-within:ring-rose-100">
                 <LockKeyhole className="h-4 w-4 text-ink-2" />
-                <input className="w-full bg-transparent py-3 text-sm outline-none" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Local password" required />
+                <input className="w-full bg-transparent py-3 text-sm outline-none" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" required />
               </span>
             </label>
             {sessionEndReason === 'expired' && !error && (
@@ -92,9 +103,11 @@ export const LoginPage: React.FC = () => {
             )}
             {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">{error}</p>}
             <button className="w-full rounded-2xl bg-ink px-4 py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#2A2C34] disabled:cursor-wait disabled:opacity-60" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Authenticating…' : 'Enter HQ console'}
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
+          </>
+          )}
         </section>
       </div>
     </main>

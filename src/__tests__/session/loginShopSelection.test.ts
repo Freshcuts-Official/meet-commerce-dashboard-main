@@ -47,7 +47,7 @@ describe('loginWithPassword — shop-scoped sessions', () => {
     expect(snapshot.user?.shopName).toBe('FreshCuts — Kolkata');
   });
 
-  it('a multi-shop account (requiresShopSelection) fails cleanly instead of silently succeeding with a dead token', async () => {
+  it('a multi-shop account picks a store first, and only then gets a session', async () => {
     const { apiClient } = await import('../../services/apiClient');
     const { sessionManager } = await import('../../services/sessionManager');
     vi.spyOn(apiClient, 'request').mockResolvedValue({
@@ -68,14 +68,43 @@ describe('loginWithPassword — shop-scoped sessions', () => {
     const { loginWithPassword } = await import('../../services/authSession');
     const result = await loginWithPassword('multi@fc.in', 'pw');
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.message).toMatch(/more than one shop/i);
-    }
+    expect(result).toMatchObject({ ok: false, kind: 'choose-store' });
     // Crucially: no session was begun with the short-lived STORE_PENDING
     // token — the dashboard must not look "logged in" on a token that
     // will fail the next real request or expire within minutes.
     expect(sessionManager.getSnapshot().status).toBe('unauthenticated');
+
+    const { chooseStore } = await import('../../services/authSession');
+    if (result.ok || result.kind !== 'choose-store') throw new Error('unreachable');
+    const request = vi.spyOn(apiClient, 'request').mockResolvedValue({ success: true, data: { accessToken: 'store-b.token' } } as any);
+    expect(await chooseStore(result.pending, result.pending.shops[1])).toEqual({ ok: true });
+    expect(request.mock.calls.at(-1)?.[2]).toMatchObject({
+      body: { shop_id: 'shop-b' },
+      headers: { Authorization: 'Bearer temp.store-pending.token' },
+    });
+    expect(sessionManager.getSnapshot().user?.shopId).toBe('shop-b');
+  });
+
+  it('a password someone else created must be replaced before the session starts', async () => {
+    const { apiClient } = await import('../../services/apiClient');
+    const { sessionManager } = await import('../../services/sessionManager');
+    const { loginWithPassword, choosePassword } = await import('../../services/authSession');
+    vi.spyOn(apiClient, 'request').mockResolvedValue({
+      success: true,
+      data: {
+        accessToken: 'first.token',
+        user: { id: 'u3', email: 'new@fc.in', force_password_change: true },
+        shops: [{ shop_id: 'shop-a', shop_role: 'SHOP_STAFF', shop_name: 'A' }],
+      },
+    } as any);
+    const result = await loginWithPassword('new@fc.in', 'Temp-1234567');
+    expect(result).toMatchObject({ ok: false, kind: 'choose-password' });
+    expect(sessionManager.getSnapshot().status).not.toBe('authenticated');
+
+    if (result.ok || result.kind !== 'choose-password') throw new Error('unreachable');
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ success: true, data: { accessToken: 'own.token' } } as any);
+    expect(await choosePassword(result.pending, 'Temp-1234567', 'my-own-password')).toEqual({ ok: true });
+    expect(sessionManager.getToken()).toBe('own.token');
   });
 
   it('an HQ login is unaffected — no shop fields, label resolves from platform_role', async () => {

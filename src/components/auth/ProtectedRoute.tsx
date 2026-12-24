@@ -53,10 +53,11 @@ export const ProtectedRoute: React.FC = () => {
 
 /** Role-scope gate for the routes inside the layout (the pre-existing cosmetic check). */
 export const RoleRoute: React.FC = () => {
-  const { role, setRole } = useAuth();
+  const { role, setRole, myShopId } = useAuth();
   const location = useLocation();
 
   if (!isRouteAllowed(location.pathname, role)) {
+    if (myShopId) return <Navigate to="/" replace />;
     const requiredRoles = getRequiredRolesForRoute(location.pathname);
 
     return (

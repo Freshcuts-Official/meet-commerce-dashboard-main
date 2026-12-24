@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { ScopeLocation } from '../types';
+import { useAuth } from './AuthContext';
 import { warehouseService } from '../services/warehouseService';
 import { orderService } from '../services/orderService';
 import { supportService } from '../services/supportService';
@@ -27,7 +28,17 @@ export const ScopeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(2);
   const [supportTicketsCount, setSupportTicketsCount] = useState<number>(2);
 
+  const { myShopId } = useAuth();
+
   const refreshGlobalCounts = async () => {
+    // HQ-wide counts: a store login may not read them and has no use for them.
+    if (myShopId) {
+      setExceptionCount(0);
+      setQcHeldCount(0);
+      setPendingOrdersCount(0);
+      setSupportTicketsCount(0);
+      return;
+    }
     try {
       const [receipts, ordersArr, ticketsArr, recallsArr] = await Promise.all([
         warehouseService.getQCReceipts().catch(() => []),

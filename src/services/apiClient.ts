@@ -255,8 +255,8 @@ class ApiClient {
    * session on a real 401 (a download can 401 exactly like any other
    * request; it must not be silently swallowed as "just try again").
    */
-  public async getBlob(endpoint: string, params?: Record<string, any>): Promise<Blob> {
-    const headers = this.getHeaders();
+  public async getBlob(endpoint: string, params?: Record<string, any>, extraHeaders?: Record<string, string>): Promise<Blob> {
+    const headers = this.getHeaders(extraHeaders);
     const bearer = headers['Authorization'];
     const tokenSent = bearer ? bearer.replace(/^Bearer /, '') : null;
 
