@@ -13,6 +13,9 @@ import { Switch } from "@/components/ui/switch"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ArrowLeft, Loader2, PackageSearch, Search } from "lucide-react"
+import { toast } from "sonner"
+import { PriceText } from "@/components/products/PriceText"
+import { resolvePrice, salePriceError } from "@/lib/pricing"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useAdminProducts } from "@/hooks/useProductsAdmin"
 import {
@@ -142,6 +145,16 @@ export function ShopProductFormDialog({
 
   const isPending = createShopProduct.isPending || updateShopProduct.isPending
 
+  // Same rule the backend applies: blank price = catalogue price.
+  const catalog = isEdit ? shopProduct?.product : selectedProduct
+  const resolved = resolvePrice({
+    shopPrice: form.price,
+    shopSalePrice: form.salePrice,
+    catalogPrice: catalog?.price,
+    catalogSalePrice: catalog?.sale_price,
+  })
+  const saleError = salePriceError(resolved.list, form.salePrice)
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const overrides = {
@@ -154,6 +167,11 @@ export function ShopProductFormDialog({
       max_order_qty: form.maxOrderQty,
       is_available: form.isAvailable,
       is_featured: form.isFeatured,
+    }
+
+    if (saleError) {
+      toast.error(saleError)
+      return
     }
 
     if (isEdit && shopProduct) {
@@ -233,7 +251,8 @@ export function ShopProductFormDialog({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{p.name}</p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {p.category_name ?? "—"} · ₹{p.sale_price ?? p.price}
+                          {p.category_name ?? "—"} ·{" "}
+                          <PriceText {...resolvePrice({ catalogPrice: p.price, catalogSalePrice: p.sale_price })} />
                         </p>
                       </div>
                     </button>
@@ -257,8 +276,13 @@ export function ShopProductFormDialog({
             )}
             <div className="rounded-lg border bg-muted/30 p-3">
               <p className="text-sm font-medium">{productLabel}</p>
+              <p className="text-sm">
+                Customer pays <PriceText {...resolved} />
+              </p>
               <p className="text-xs text-muted-foreground">
-                Leave price fields blank to inherit the master catalog price.
+                {form.price.trim() === ""
+                  ? "Using the catalogue price. Enter a price to change it for this shop only."
+                  : "This shop has its own price. Leave the sale price blank for no sale."}
               </p>
             </div>
 
@@ -271,7 +295,7 @@ export function ShopProductFormDialog({
                   step="0.01"
                   value={form.price}
                   onChange={(e) => patch({ price: e.target.value })}
-                  placeholder="Inherit"
+                  placeholder={catalog?.price != null ? String(Number(catalog.price)) : ""}
                 />
               </div>
               <div className="space-y-1.5">
@@ -282,8 +306,12 @@ export function ShopProductFormDialog({
                   step="0.01"
                   value={form.salePrice}
                   onChange={(e) => patch({ salePrice: e.target.value })}
-                  placeholder="Inherit"
+                  placeholder={
+                    form.price.trim() === "" && resolved.sale !== null ? String(resolved.sale) : "No sale"
+                  }
+                  aria-invalid={!!saleError}
                 />
+                {saleError && <p className="text-xs text-status-danger">{saleError}</p>}
               </div>
               <div className="space-y-1.5">
                 <Label>Cost Price (₹)</Label>

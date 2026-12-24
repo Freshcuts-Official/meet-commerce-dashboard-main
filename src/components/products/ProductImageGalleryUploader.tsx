@@ -3,8 +3,6 @@ import { Loader2, ImagePlus, Star, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
 import { cn } from "@/lib/utils"
 import { uploadMultipleImages } from "@/services/uploads.service"
 
@@ -74,109 +72,100 @@ export function ProductImageGalleryUploader({
     onChange(next)
   }
 
+  const tile = "h-26 w-26 shrink-0 rounded-lg"
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label>Product Images</Label>
-        <span className="text-xs text-muted-foreground">
-          {images.length} / {maxImages}
-        </span>
-      </div>
-
-      <div className="space-y-3 rounded-lg border bg-card p-4">
-        <button
-          type="button"
-          disabled={isUploading || remainingSlots <= 0}
-          className={cn(
-            "flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-            isDragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/30"
-          )}
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setIsDragging(true)
-          }}
-          onDragLeave={(e) => {
-            e.preventDefault()
-            setIsDragging(false)
-          }}
-          onDrop={(e) => {
-            e.preventDefault()
-            setIsDragging(false)
-            if (e.dataTransfer.files?.length) void handleFiles(e.dataTransfer.files)
-          }}
-        >
-          {isUploading ? (
-            <>
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              <div className="w-full max-w-sm space-y-2">
-                <Progress value={progress} />
-                <p className="text-xs text-muted-foreground">Uploading... {progress}%</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <ImagePlus className="h-6 w-6 text-muted-foreground" />
-              <p className="text-sm font-medium">
-                {remainingSlots <= 0 ? "Maximum images reached" : "Drop images here or click to upload"}
-              </p>
-              <p className="text-xs text-muted-foreground">Up to {maxImages} images · JPG, PNG, WEBP</p>
-            </>
-          )}
-        </button>
-
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) void handleFiles(e.target.files)
-            e.currentTarget.value = ""
-          }}
-        />
-
-        {images.length > 0 && (
-          <div className="grid grid-cols-4 gap-3">
-            {images.map((url, index) => (
-              <div key={url + index} className="group relative aspect-square overflow-hidden rounded-md border bg-muted">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="" className="h-full w-full object-cover" />
-                {index === 0 && (
-                  <Badge className="absolute left-1 top-1 gap-1 px-1.5 py-0 text-[10px]">
-                    <Star className="h-2.5 w-2.5" /> Cover
-                  </Badge>
-                )}
-                <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                  {index !== 0 && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="secondary"
-                      className="h-7 w-7"
-                      title="Set as cover image"
-                      onClick={() => setAsCover(index)}
-                    >
-                      <Star className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="destructive"
-                    className="h-7 w-7"
-                    title="Remove image"
-                    onClick={() => removeAt(index)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+    <div className="space-y-1.5">
+      <Label>Photos</Label>
+      <div
+        className="flex flex-wrap gap-3"
+        onDragOver={(e) => {
+          e.preventDefault()
+          setIsDragging(true)
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault()
+          setIsDragging(false)
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setIsDragging(false)
+          if (!isUploading && e.dataTransfer.files?.length) void handleFiles(e.dataTransfer.files)
+        }}
+      >
+        {images.map((url, index) => (
+          <div key={url + index} className={cn(tile, "group relative overflow-hidden bg-secondary")}>
+            <img src={url} alt={index === 0 ? "Main photo" : `Photo ${index + 1}`} className="h-full w-full object-cover" />
+            {index === 0 && (
+              <span className="absolute bottom-0 left-0 right-0 bg-white/90 py-0.5 text-center text-xs font-semibold">
+                Main photo
+              </span>
+            )}
+            <div className="absolute right-1 top-1 flex gap-1">
+              {index !== 0 && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="secondary"
+                  className="h-7 w-7"
+                  title="Make this the main photo"
+                  aria-label={`Make photo ${index + 1} the main photo`}
+                  onClick={() => setAsCover(index)}
+                >
+                  <Star className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="h-7 w-7"
+                title="Remove photo"
+                aria-label={`Remove photo ${index + 1}`}
+                onClick={() => removeAt(index)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
+        ))}
+        {remainingSlots > 0 && (
+          <button
+            type="button"
+            disabled={isUploading}
+            onClick={() => inputRef.current?.click()}
+            className={cn(
+              tile,
+              "flex flex-col items-center justify-center gap-1.5 border border-dashed text-sm font-semibold transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isDragging ? "border-brand-raspberry" : "border-rose-400"
+            )}
+          >
+            {isUploading ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                {progress}%
+              </>
+            ) : (
+              <>
+                <ImagePlus className="h-5 w-5 text-muted-foreground" />
+                Add photos
+              </>
+            )}
+          </button>
         )}
       </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        aria-label="Add photos"
+        onChange={(e) => {
+          if (e.target.files?.length) void handleFiles(e.target.files)
+          e.currentTarget.value = ""
+        }}
+      />
     </div>
   )
 }

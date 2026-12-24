@@ -11,6 +11,10 @@ export interface ShopProductCatalogRef {
   name: string | null;
   sku: string | null;
   image_url: string | null;
+  /** Catalogue price and sale: used when the shop leaves its own price blank. */
+  price?: number | string | null;
+  sale_price?: number | string | null;
+  unit?: string | null;
   category_id: string | null;
   category_name: string | null;
 }

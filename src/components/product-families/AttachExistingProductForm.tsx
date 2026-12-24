@@ -2,6 +2,8 @@ import { useState } from "react"
 import { Check, Search, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { PriceText } from "@/components/products/PriceText"
+import { resolvePrice } from "@/lib/pricing"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -126,7 +128,9 @@ export function AttachExistingProductForm({ familyId, familyName, onAttached }: 
                         <span className="text-xs text-muted-foreground">{product.net_quantity}</span>
                       )}
                       {product.unit && <span className="text-xs text-muted-foreground">{product.unit}</span>}
-                      <span className="text-xs font-medium">₹{product.sale_price ?? product.price}</span>
+                      <span className="text-xs font-medium">
+                        <PriceText {...resolvePrice({ catalogPrice: product.price, catalogSalePrice: product.sale_price })} />
+                      </span>
                     </div>
                   </div>
 

@@ -33,7 +33,8 @@ import { ShopProductsTab } from "@/components/products/ShopProductsTab"
 import { useAdminProducts, useDeleteProduct } from "@/hooks/useProductsAdmin"
 import { useAdminCategories } from "@/hooks/useCategoriesAdmin"
 import { useDebounce } from "@/hooks/useDebounce"
-import { formatINR } from "@/lib/utils"
+import { PriceText } from "@/components/products/PriceText"
+import { resolvePrice } from "@/lib/pricing"
 import type { AdminProduct } from "@/types/product.types"
 import { Package } from "lucide-react"
 
@@ -192,12 +193,7 @@ export default function ProductsPage() {
                     {product.category_name ?? "—"}
                   </TableCell>
                   <TableCell className="text-sm">
-                    {formatINR(product.price)}
-                    {product.sale_price != null && (
-                      <span className="ml-1 text-xs text-muted-foreground line-through">
-                        {formatINR(product.sale_price)}
-                      </span>
-                    )}
+                    <PriceText {...resolvePrice({ catalogPrice: product.price, catalogSalePrice: product.sale_price })} />
                   </TableCell>
                   <TableCell className="text-sm">{product.stock_quantity}</TableCell>
                   <TableCell className="hidden md:table-cell text-xs text-muted-foreground">

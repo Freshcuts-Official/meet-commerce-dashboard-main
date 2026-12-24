@@ -54,6 +54,7 @@ export function useUpdateProduct() {
       toast.success('Product updated');
       qc.invalidateQueries({ queryKey: ['products-admin'] });
       qc.invalidateQueries({ queryKey: ['products-admin', id] });
+      qc.invalidateQueries({ queryKey: ['shop-products'] });
       qc.invalidateQueries({ queryKey: ['categories-admin'] });
       qc.invalidateQueries({ queryKey: ['product-families'] });
     },

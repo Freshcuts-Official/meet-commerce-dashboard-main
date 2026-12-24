@@ -68,8 +68,9 @@ export interface ProductPayload {
   name: string
   description?: string
   price: number
-  salePrice?: number
-  costPrice?: number
+  /** `null` clears the value; leaving a key out keeps what is saved. */
+  salePrice?: number | null
+  costPrice?: number | null
   wholesalePrice?: number | null
   categoryId?: string | null
   stock?: number
@@ -82,7 +83,7 @@ export interface ProductPayload {
   sku?: string
   barcode?: string
   lowStockThreshold?: number
-  maxOrderQty?: number
+  maxOrderQty?: number | null
   netQuantity?: string
   ingredients?: string
   allergenInfo?: string
@@ -106,7 +107,7 @@ export interface ProductPayload {
   foodType?: FoodType
   originTag?: OriginTag
   customBadges?: string[]
-  displayDeliveryMinutes?: number
+  displayDeliveryMinutes?: number | null
   cutType?: string
   pieceCount?: string
   skinType?: SkinType

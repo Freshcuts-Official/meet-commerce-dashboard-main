@@ -24,7 +24,8 @@ import { useShopScope } from "@/context/ShopScopeContext"
 import { useAuth } from "@/context/AuthContext"
 import { useShopProducts, useDeleteShopProduct } from "@/hooks/useShopProductsAdmin"
 import { useDebounce } from "@/hooks/useDebounce"
-import { formatINR } from "@/lib/utils"
+import { PriceText } from "@/components/products/PriceText"
+import { resolvePrice } from "@/lib/pricing"
 import type { ShopProduct } from "@/types/shopProduct.types"
 
 interface ShopProductsTabProps {
@@ -103,7 +104,7 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
             <TableRow>
               <TableHead>Product</TableHead>
               <TableHead>Category</TableHead>
-              <TableHead>Price Override</TableHead>
+              <TableHead>Customer pays</TableHead>
               <TableHead>Stock</TableHead>
               <TableHead>Available</TableHead>
               <TableHead>Featured</TableHead>
@@ -158,17 +159,16 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                     {sp.product.category_name ?? "—"}
                   </TableCell>
                   <TableCell className="text-sm">
-                    {sp.price != null ? (
-                      <>
-                        {formatINR(Number(sp.price))}
-                        {sp.sale_price != null && (
-                          <span className="ml-1 text-xs text-muted-foreground line-through">
-                            {formatINR(Number(sp.sale_price))}
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-xs text-muted-foreground italic">Inherited</span>
+                    <PriceText
+                      {...resolvePrice({
+                        shopPrice: sp.price,
+                        shopSalePrice: sp.sale_price,
+                        catalogPrice: sp.product.price,
+                        catalogSalePrice: sp.product.sale_price,
+                      })}
+                    />
+                    {sp.price == null && (
+                      <span className="block text-xs text-muted-foreground">Catalogue price</span>
                     )}
                   </TableCell>
                   <TableCell className="text-sm">

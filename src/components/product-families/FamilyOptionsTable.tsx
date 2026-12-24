@@ -14,6 +14,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
+import { PriceText } from "@/components/products/PriceText"
+import { resolvePrice } from "@/lib/pricing"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -98,8 +100,6 @@ export function FamilyOptionsTable({ familyId, familyName, onProductRemoved, onA
             </thead>
             <tbody>
               {options.map((opt) => {
-                const price = opt.sale_price ?? opt.price
-                const original = opt.sale_price && opt.sale_price < opt.price ? opt.price : null
                 return (
                   <tr key={opt.id} className="border-b last:border-0">
                     <td className="py-2">
@@ -117,12 +117,7 @@ export function FamilyOptionsTable({ familyId, familyName, onProductRemoved, onA
                     <td className="py-2 font-medium">{opt.name}</td>
                     <td className="py-2 text-muted-foreground">{opt.option_label || "—"}</td>
                     <td className="py-2 text-right">
-                      ₹{Number(price).toFixed(0)}
-                      {original && (
-                        <span className="ml-1 text-xs line-through text-muted-foreground">
-                          ₹{Number(original).toFixed(0)}
-                        </span>
-                      )}
+                      <PriceText {...resolvePrice({ catalogPrice: opt.price, catalogSalePrice: opt.sale_price })} />
                     </td>
                     <td className="py-2 text-center text-muted-foreground">
                       {opt.option_sort_order ?? 0}

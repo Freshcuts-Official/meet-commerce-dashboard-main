@@ -22,9 +22,21 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Product
   };
 }
 
+/** The detail endpoint returns DECIMAL columns as text ("300.00"). */
+function withNumericPrices(product: AdminProduct): AdminProduct {
+  const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+  return {
+    ...product,
+    price: Number(product.price),
+    sale_price: num(product.sale_price),
+    cost_price: num(product.cost_price),
+    wholesale_price: num(product.wholesale_price),
+  };
+}
+
 export async function getProduct(id: string): Promise<AdminProduct> {
   const res = await apiClient.get<AdminProduct>(`/api/v1/products/${id}`);
-  if (res.success && res.data) return res.data;
+  if (res.success && res.data) return withNumericPrices(res.data);
   throw new Error(`Failed to fetch product ${id}`);
 }
 

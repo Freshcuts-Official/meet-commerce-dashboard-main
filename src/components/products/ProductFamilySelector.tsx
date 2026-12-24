@@ -74,8 +74,8 @@ export function ProductFamilySelector({
   }
 
   return (
-    <div className={cn("space-y-2", className)}>
-      <Label>Product Family</Label>
+    <div className={cn("space-y-1.5", className)}>
+      <Label>Group name</Label>
       <div className="flex items-center gap-2">
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
@@ -83,10 +83,10 @@ export function ProductFamilySelector({
               type="button"
               variant="outline"
               disabled={disabled}
-              className="flex-1 justify-between font-normal"
+              className="h-11 min-w-0 flex-1 justify-between font-normal"
             >
               <span className="truncate">
-                {value && currentFamily ? currentFamily.name : "Select or create a family…"}
+                {value && currentFamily ? currentFamily.name : "Choose or create a group"}
               </span>
               <Search className="h-4 w-4 opacity-50" />
             </Button>
@@ -97,7 +97,7 @@ export function ProductFamilySelector({
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search families…"
+                placeholder="Search groups…"
                 className="h-8 border-0 px-0 shadow-none focus-visible:ring-0"
               />
             </div>
@@ -108,7 +108,7 @@ export function ProductFamilySelector({
                 </div>
               ) : items.length === 0 ? (
                 <div className="px-3 py-4 text-center text-sm text-muted-foreground">
-                  No families found
+                  No groups found
                 </div>
               ) : (
                 items.map((fam) => (
@@ -130,7 +130,7 @@ export function ProductFamilySelector({
                   <Input
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="New family name"
+                    placeholder="New group name"
                     className="h-8"
                     autoFocus
                   />
@@ -154,7 +154,7 @@ export function ProductFamilySelector({
                   className="w-full justify-start"
                   onClick={() => setCreateMode(true)}
                 >
-                  <Plus className="mr-2 h-3.5 w-3.5" /> Create new family
+                  <Plus className="mr-2 h-3.5 w-3.5" /> Create new group
                 </Button>
               )}
             </div>
@@ -167,23 +167,12 @@ export function ProductFamilySelector({
             size="icon"
             onClick={handleClear}
             disabled={disabled}
-            title="Remove from family"
+            title="Remove from group"
           >
             <X className="h-4 w-4" />
           </Button>
         ) : null}
       </div>
-      {value && currentFamily ? (
-        <p className="text-xs text-muted-foreground">
-          This product will appear as an option under{" "}
-          <span className="font-medium text-foreground">{currentFamily.name}</span>.
-        </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          Leave empty for single-option products. Pick or create a family to group multiple
-          options (e.g. 500g, 1kg).
-        </p>
-      )}
     </div>
   )
 }

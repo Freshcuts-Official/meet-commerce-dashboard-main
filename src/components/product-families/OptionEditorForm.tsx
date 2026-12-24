@@ -2,6 +2,8 @@ import { useState } from "react"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { PriceText } from "@/components/products/PriceText"
+import { resolvePrice } from "@/lib/pricing"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -44,7 +46,7 @@ export function OptionEditorForm({ product, familyId, familyName, onSuccess, onC
         id: product.id,
         payload: {
           productFamilyId: familyId,
-          optionLabel: optionLabel.trim() || undefined,
+          optionLabel: optionLabel.trim(),
           optionSortOrder: sortOrder,
           isDefaultOption: isDefault,
           foodType,
@@ -79,7 +81,7 @@ export function OptionEditorForm({ product, familyId, familyName, onSuccess, onC
         <div className="flex-1 min-w-0">
           <p className="font-medium">{product.name}</p>
           <p className="text-sm text-muted-foreground">
-            ₹{product.sale_price ?? product.price} · {product.unit}
+            <PriceText {...resolvePrice({ catalogPrice: product.price, catalogSalePrice: product.sale_price })} /> · {product.unit}
           </p>
         </div>
       </div>
