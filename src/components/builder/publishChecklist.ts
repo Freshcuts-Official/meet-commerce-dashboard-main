@@ -32,6 +32,7 @@ const REQUIRED_DATA_BINDING_TYPES = new Set([
   "trending_products",
   "arched_product_showcase",
   "seasonal_mosaic",
+  "doodle_products",
 ])
 
 export function runPublishChecklist(
@@ -99,6 +100,19 @@ export function runPublishChecklist(
           message: `${meta.label}: no products/categories bound — preview will use fallback data.`,
         })
       }
+    }
+
+    if (
+      section.section_type === "coupon_ticket" &&
+      section.visible &&
+      !(typeof config.code === "string" && config.code.trim())
+    ) {
+      issues.push({
+        level: "warning",
+        sectionId: section.id,
+        code: "section.missing_coupon_code",
+        message: `${meta.label}: no coupon code, so the app will hide this section.`,
+      })
     }
 
     // Validate any string field that ends with `_color` or is `color` looks like a hex.

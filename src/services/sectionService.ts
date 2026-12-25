@@ -14,6 +14,12 @@ export const SECTION_TYPES = [
   'custom_banner',
   'text_header',
   'spacer',
+  'doodle_cuts',
+  'doodle_dishes',
+  'doodle_products',
+  'shop_to_door',
+  'coupon_ticket',
+  'doodle_footer',
 ] as const;
 export type SectionType = typeof SECTION_TYPES[number];
 
@@ -39,6 +45,9 @@ export const MERCH_BOUND_SECTION_TYPES: SectionType[] = [
   'trending_products',
   'bank_offers',
   'arched_product_showcase',
+  'doodle_cuts',
+  'doodle_dishes',
+  'doodle_products',
 ];
 
 export interface MerchBinding {

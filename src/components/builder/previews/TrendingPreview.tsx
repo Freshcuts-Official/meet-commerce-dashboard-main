@@ -4,6 +4,7 @@ import { memo } from "react"
 import { cn } from "../../../lib/utils"
 import type { Product, PreviewProps } from "./index"
 import styles from "../MobilePreviewFrame.module.css"
+import { DoodleRailPreview } from "./DoodlePreview"
 
 function TrendingPreview({
   section,
@@ -18,6 +19,27 @@ function TrendingPreview({
       : "Trending Near You"
 
   const items = (products ?? []).slice(0, 8)
+
+  if (config.look !== "classic") {
+    return (
+      <button
+        type="button"
+        className={cn(
+          styles.sectionSlot,
+          styles.sectionSlotHover,
+          isSelected && styles.sectionSlotSelected
+        )}
+        onClick={onClick}
+        aria-pressed={isSelected}
+      >
+        <DoodleRailPreview
+          config={config}
+          products={products}
+          fallbackTitle="Trending near you"
+        />
+      </button>
+    )
+  }
 
   // Flutter: last word of title is green accent
   const words = title.split(" ")

@@ -33,6 +33,51 @@ export interface PageThemePreset {
  */
 export const PAGE_THEME_PRESETS: PageThemePreset[] = [
   {
+    id: "freshcuts-doodle-home",
+    label: "FreshCuts Home (All tab)",
+    description: "Banner, categories, bestsellers, then the doodle sections. Colors stay as they are.",
+    themeDataPatch: {},
+    recommendedSections: [
+      { section_type: "animated_banner" },
+      { section_type: "round_category_icons" },
+      { section_type: "category_product_grid", config: { title: "Bestsellers near you", columns: 2, product_card_style: "PREMIUM_FRESH" } },
+      { section_type: "doodle_cuts" },
+      { section_type: "doodle_products", config: { title: "Ready to cook", doodles: "cook" } },
+      { section_type: "doodle_dishes" },
+      { section_type: "trending_products", config: { title: "Trending near you", look: "doodle" } },
+      { section_type: "shop_to_door" },
+      { section_type: "coupon_ticket" },
+      { section_type: "doodle_footer" },
+    ],
+  },
+  {
+    id: "freshcuts-doodle-category",
+    label: "FreshCuts Category (Chicken, Mutton, Fish, Eggs)",
+    description: "Banner, the category's products, its cuts and dishes.",
+    themeDataPatch: {},
+    recommendedSections: [
+      { section_type: "animated_banner" },
+      { section_type: "category_product_grid", config: { title: "Fresh today", columns: 2, product_card_style: "PREMIUM_FRESH" } },
+      { section_type: "doodle_cuts" },
+      { section_type: "doodle_dishes" },
+      { section_type: "shop_to_door" },
+      { section_type: "doodle_footer" },
+    ],
+  },
+  {
+    id: "freshcuts-doodle-ready-to-cook",
+    label: "FreshCuts Ready to Cook",
+    description: "Tandoori, kebabs and marinated items in their own place.",
+    themeDataPatch: {},
+    recommendedSections: [
+      { section_type: "animated_banner" },
+      { section_type: "doodle_products", config: { title: "Ready to cook", subtitle: "Marinated. Straight to the pan.", doodles: "cook" } },
+      { section_type: "doodle_dishes" },
+      { section_type: "category_product_grid", config: { title: "All ready to cook", columns: 2, product_card_style: "PREMIUM_FRESH" } },
+      { section_type: "doodle_footer" },
+    ],
+  },
+  {
     id: "clean-grocery",
     label: "Clean Grocery",
     description: "Light neutral skin with airy whitespace and Bakaloo blue.",
@@ -256,6 +301,12 @@ export const STARTER_TEMPLATES: Array<{
   description: string
   presetId: PageThemePreset["id"]
 }> = [
+  {
+    id: "freshcuts-home",
+    label: "FreshCuts Home",
+    description: "The doodle home page, ready to fill with your products.",
+    presetId: "freshcuts-doodle-home",
+  },
   {
     id: "quick-commerce-home",
     label: "Quick Commerce Home",

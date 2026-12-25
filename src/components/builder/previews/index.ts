@@ -5,6 +5,7 @@ import BannerPreview from "./BannerPreview"
 import CarouselPreview from "./CarouselPreview"
 import CategoryIconsPreview from "./CategoryIconsPreview"
 import CustomBannerPreview from "./CustomBannerPreview"
+import DoodlePreview from "./DoodlePreview"
 import FeeStripPreview from "./FeeStripPreview"
 import MosaicPreview from "./MosaicPreview"
 import ProductGridPreview from "./ProductGridPreview"
@@ -62,4 +63,10 @@ export const previewRegistry: Record<SectionType, FC<PreviewProps>> = {
   text_header: TextHeaderPreview,
   arched_product_showcase: ArchedShowcasePreview,
   spacer: SpacerPreview,
+  doodle_cuts: DoodlePreview,
+  doodle_dishes: DoodlePreview,
+  doodle_products: DoodlePreview,
+  shop_to_door: DoodlePreview,
+  coupon_ticket: DoodlePreview,
+  doodle_footer: DoodlePreview,
 }

@@ -31,6 +31,15 @@ import ProductConfigEditor from "./editors/ProductConfigEditor"
 import AnimationPicker from "./editors/AnimationPicker"
 import ArchedShowcaseEditor from "./editors/ArchedShowcaseEditor"
 import SectionHeaderEditor from "./editors/SectionHeaderEditor"
+import {
+  CouponTicketEditor,
+  DoodleCutsEditor,
+  DoodleDishesEditor,
+  DoodleFooterEditor,
+  DoodleProductsEditor,
+  ShopToDoorEditor,
+  TrendingLookEditor,
+} from "./editors/DoodleEditors"
 import { getCategoryLayoutConfig } from "./sectionHeader"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -52,6 +61,9 @@ const MERCH_BINDING_SECTION_TYPES = new Set([
   "trending_products",
   "promo_carousel",
   "arched_product_showcase",
+  "doodle_cuts",
+  "doodle_dishes",
+  "doodle_products",
 ])
 
 export default function PropertyEditor({
@@ -149,13 +161,23 @@ function StyleEditorRouter({
       return <MosaicEditor config={config} onChange={onChange} />
     case "category_product_grid":
     case "product_carousel":
-    case "trending_products":
       return (
         <ProductConfigEditor
           config={config}
           onChange={onChange}
           sectionType={section.section_type}
         />
+      )
+    case "trending_products":
+      return (
+        <div className="space-y-6">
+          <TrendingLookEditor config={config} onChange={onChange} />
+          <ProductConfigEditor
+            config={config}
+            onChange={onChange}
+            sectionType={section.section_type}
+          />
+        </div>
       )
     case "round_category_icons":
       return <CategoryIconsEditor config={config} onChange={onChange} />
@@ -179,6 +201,18 @@ function StyleEditorRouter({
       return <TextHeaderEditor config={config} onChange={onChange} />
     case "spacer":
       return <SpacerEditor config={config} onChange={onChange} />
+    case "doodle_cuts":
+      return <DoodleCutsEditor config={config} onChange={onChange} />
+    case "doodle_dishes":
+      return <DoodleDishesEditor config={config} onChange={onChange} />
+    case "doodle_products":
+      return <DoodleProductsEditor config={config} onChange={onChange} />
+    case "shop_to_door":
+      return <ShopToDoorEditor config={config} onChange={onChange} />
+    case "coupon_ticket":
+      return <CouponTicketEditor config={config} onChange={onChange} />
+    case "doodle_footer":
+      return <DoodleFooterEditor config={config} onChange={onChange} />
     default:
       return null
   }
