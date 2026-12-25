@@ -6,6 +6,9 @@ export type ReturnPolicy = "no_return" | "7_day" | "instant"
 /** GET /api/v1/products (list) response row — snake_case, matches the API as-is. */
 export interface AdminProduct {
   id: string
+  /** Set when only this store sells it; null for the shared catalogue. */
+  owner_shop_id?: string | null
+  owner_shop_name?: string | null
   name: string
   slug: string
   description?: string | null
@@ -121,4 +124,6 @@ export interface ProductFilters {
   search?: string
   category?: string
   status?: "active" | "inactive" | "low_stock" | "out_of_stock" | "on_sale"
+  /** "all" (HQ only) adds products that belong to one store. */
+  ownership?: "shared" | "all"
 }

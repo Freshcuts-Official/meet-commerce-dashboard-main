@@ -14,9 +14,11 @@ interface ReviewStepProps {
   isEdit: boolean
   hasFamily: boolean
   onEdit: (step: number) => void
+  /** The one store that sells it, for a store's own product. */
+  ownShopName?: string
 }
 
-export function ReviewStep({ form, rows, categoryName, isEdit, hasFamily, onEdit }: ReviewStepProps) {
+export function ReviewStep({ form, rows, categoryName, isEdit, hasFamily, onEdit, ownShopName }: ReviewStepProps) {
   const selling = rows.filter((r) => r.on)
   const missing = <span className="text-status-danger">Missing</span>
   const none = <span className="font-normal text-muted-foreground">Not set</span>
@@ -29,8 +31,13 @@ export function ReviewStep({ form, rows, categoryName, isEdit, hasFamily, onEdit
     { label: "Price", value: <PriceText {...resolvePrice({ catalogPrice: form.price, catalogSalePrice: form.salePrice })} />, step: 0 },
     { label: "Description", value: form.description ? <span className="line-clamp-2">{form.description}</span> : none, step: 1 },
     { label: "Details", value: details.join(", ") || none, step: 1 },
-    { label: "Pack sizes", value: hasFamily ? `Grouped, this one is ${form.optionLabel || "not named"}` : "Only this one", step: 1 },
-    ...selling.map((r) => ({
+    ...(ownShopName
+      ? [
+          { label: "Stock", value: `${form.stock.trim() || 0} packs`, step: 0 },
+          { label: "Sold in", value: `Only ${ownShopName}`, step: 0 },
+        ]
+      : [{ label: "Pack sizes", value: hasFamily ? `Grouped, this one is ${form.optionLabel || "not named"}` : "Only this one", step: 1 }]),
+    ...(ownShopName ? [] : selling).map((r) => ({
       label: r.shopName,
       value: (
         <>
@@ -46,7 +53,7 @@ export function ReviewStep({ form, rows, categoryName, isEdit, hasFamily, onEdit
   return (
     <>
       <StepHeading title={isEdit ? "Check and save" : "Check and publish"} />
-      {selling.length === 0 && (
+      {!ownShopName && selling.length === 0 && (
         <p role="status" className="text-sm font-medium text-status-warning">
           No shop is switched on, so customers will not see this product.
         </p>

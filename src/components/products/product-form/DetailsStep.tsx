@@ -33,9 +33,11 @@ interface DetailsStepProps extends StepProps {
   onHasFamilyChange: (value: boolean) => void
   moreOpen: boolean
   onMoreOpenChange: (open: boolean) => void
+  /** A store's own product: no shared pack-size groups, vendor or catalogue fields. */
+  own?: boolean
 }
 
-export function DetailsStep({ form, patch, errors, hasFamily, onHasFamilyChange, moreOpen, onMoreOpenChange }: DetailsStepProps) {
+export function DetailsStep({ form, patch, errors, hasFamily, onHasFamilyChange, moreOpen, onMoreOpenChange, own }: DetailsStepProps) {
   return (
     <>
       <StepHeading title="Tell customers more" hint="All optional." />
@@ -54,7 +56,7 @@ export function DetailsStep({ form, patch, errors, hasFamily, onHasFamilyChange,
         <Field label="Storage" value={form.storageInstructions} onChange={(storageInstructions) => patch({ storageInstructions })} placeholder="Keep at 0-4°C" error={errors.storageInstructions} />
       </div>
 
-      <div className="space-y-4 border-t border-border pt-6">
+      {!own && <div className="space-y-4 border-t border-border pt-6">
         <Choice
           label="Do you sell other pack sizes of this?"
           value={hasFamily ? "yes" : "no"}
@@ -83,7 +85,7 @@ export function DetailsStep({ form, patch, errors, hasFamily, onHasFamilyChange,
             </label>
           </>
         )}
-      </div>
+      </div>}
 
       <details open={moreOpen} onToggle={(e) => onMoreOpenChange(e.currentTarget.open)} className="border-t border-border pt-5">
         <summary className="min-h-8 cursor-pointer text-sm font-bold">More options</summary>
@@ -114,17 +116,17 @@ export function DetailsStep({ form, patch, errors, hasFamily, onHasFamilyChange,
               ))}
             </div>
           </div>
-          <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
+          {!own && <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
             <Field label="Vendor" value={form.vendorName} onChange={(vendorName) => patch({ vendorName })} error={errors.vendorName} />
             <Field label="Vendor FSSAI number" value={form.vendorFssai} onChange={(vendorFssai) => patch({ vendorFssai })} error={errors.vendorFssai} />
             <Field label="Vendor address" value={form.vendorAddress} onChange={(vendorAddress) => patch({ vendorAddress })} className="sm:col-span-2" />
-          </div>
+          </div>}
           <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
             <Field label="Cost price (₹)" kind="money" value={form.costPrice} onChange={(costPrice) => patch({ costPrice })} />
             <Field label="Wholesale price (₹)" kind="money" value={form.wholesalePrice} onChange={(wholesalePrice) => patch({ wholesalePrice })} />
             <Field label="Most one customer can order" kind="whole" value={form.maxOrderQty} onChange={(maxOrderQty) => patch({ maxOrderQty })} placeholder="No limit" />
-            <Field label="Catalogue stock" kind="whole" value={form.stock} onChange={(stock) => patch({ stock })} />
-            <Field label="SKU" value={form.sku} onChange={(sku) => patch({ sku })} error={errors.sku} />
+            {!own && <Field label="Catalogue stock" kind="whole" value={form.stock} onChange={(stock) => patch({ stock })} />}
+            {!own && <Field label="SKU" value={form.sku} onChange={(sku) => patch({ sku })} error={errors.sku} />}
             <Field label="Barcode" value={form.barcode} onChange={(barcode) => patch({ barcode })} error={errors.barcode} />
             {hasFamily && (
               <Field label="Position in the size list" kind="whole" value={form.optionSortOrder} onChange={(optionSortOrder) => patch({ optionSortOrder })} />
@@ -132,7 +134,7 @@ export function DetailsStep({ form, patch, errors, hasFamily, onHasFamilyChange,
           </div>
           <div className="flex flex-wrap gap-8 border-t border-border pt-6">
             <label className="flex items-center gap-2 text-sm font-medium">
-              <Switch checked={form.isActive} onCheckedChange={(isActive) => patch({ isActive })} aria-label="Active" /> Active
+              <Switch checked={form.isActive} onCheckedChange={(isActive) => patch({ isActive })} aria-label="Active" /> {own ? "Show to customers" : "Active"}
             </label>
             <label className="flex items-center gap-2 text-sm font-medium">
               <Switch checked={form.isFeatured} onCheckedChange={(isFeatured) => patch({ isFeatured })} aria-label="Featured" /> Featured

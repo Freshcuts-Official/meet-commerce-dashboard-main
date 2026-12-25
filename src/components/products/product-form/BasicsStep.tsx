@@ -7,7 +7,13 @@ import type { StepProps } from "./types"
 /** Past this many, buttons stop being quicker than a list. */
 const MAX_CATEGORY_BUTTONS = 12
 
-export function BasicsStep({ form, patch, errors, categories }: StepProps & { categories: { id: string; name: string }[] }) {
+interface BasicsStepProps extends StepProps {
+  categories: { id: string; name: string }[]
+  /** For a store's own product the stock is asked here: there is no Shops step. */
+  withStock?: boolean
+}
+
+export function BasicsStep({ form, patch, errors, categories, withStock }: BasicsStepProps) {
   return (
     <>
       <StepHeading title="What are you selling?" />
@@ -43,6 +49,9 @@ export function BasicsStep({ form, patch, errors, categories }: StepProps & { ca
       <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
         <Field label="Price (₹)" kind="money" value={form.price} onChange={(price) => patch({ price })} placeholder="300" error={errors.price} />
         <Field label="Sale price (₹)" kind="money" value={form.salePrice} onChange={(salePrice) => patch({ salePrice })} placeholder="No sale" error={errors.salePrice} />
+        {withStock && (
+          <Field label="Packs in stock" kind="whole" value={form.stock} onChange={(stock) => patch({ stock })} placeholder="20" error={errors.stock} />
+        )}
       </div>
     </>
   )

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { MoreHorizontal, Pencil, Plus, Search, Store, Trash2, FileUp } from "lucide-react"
+import { Eye, EyeOff, MoreHorizontal, Pencil, Plus, Search, Store, Trash2, FileUp } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -19,6 +20,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { EmptyState } from "@/components/shared/EmptyState"
+import { Confirm } from "@/components/stores/StoreDialogs"
+import { useOwnProducts } from "@/hooks/useOwnProducts"
+import type { AdminProduct } from "@/types/product.types"
+import { ProductFormDialog } from "./ProductFormDialog"
 import { ShopProductFormDialog } from "./ShopProductFormDialog"
 import { useShopScope } from "@/context/ShopScopeContext"
 import { useAuth } from "@/context/AuthContext"
@@ -42,7 +47,7 @@ const PAGE_SIZE = 50
 export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOverride }: ShopProductsTabProps = {}) {
   const { activeShopId: contextShopId, activeShop } = useShopScope()
   const { role } = useAuth()
-  const { can } = useStoreAccess()
+  const { isStore, can } = useStoreAccess()
   const activeShopId = shopIdOverride ?? contextShopId
   const activeShopName = shopNameOverride ?? activeShop?.name
   const [search, setSearch] = useState("")
@@ -53,6 +58,10 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
 
   const { data, isLoading } = useShopProducts(activeShopId, { search: debouncedSearch || undefined, page, limit: PAGE_SIZE })
   const deleteShopProduct = useDeleteShopProduct(activeShopId)
+  const own = useOwnProducts(activeShopId)
+  /** "new", or the store's own product being edited. */
+  const [ownForm, setOwnForm] = useState<"new" | AdminProduct | null>(null)
+  const [deletingOwn, setDeletingOwn] = useState<ShopProduct | null>(null)
 
   if (!activeShopId) {
     return (
@@ -79,6 +88,16 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
     setDialogOpen(true)
   }
 
+  /** Enough for the form to open; it loads the full product itself. */
+  const asOwnProduct = (sp: ShopProduct) =>
+    ({ id: sp.product_id, name: sp.product.name ?? "", owner_shop_id: sp.product.owner_shop_id, owner_shop_name: activeShopName }) as AdminProduct
+
+  const setShown = (sp: ShopProduct, isActive: boolean) =>
+    own.save.mutate({ id: sp.product_id, payload: { isActive } }, {
+      onSuccess: () => toast.success(isActive ? "Customers can see it" : "Hidden from customers"),
+      onError: () => toast.error("That did not work. Please try again."),
+    })
+
   const handleDelete = (sp: ShopProduct) => {
     if (confirm(`Remove "${sp.product.name}" from ${activeShopName ?? "this shop"}?`)) {
       deleteShopProduct.mutate(sp.id)
@@ -99,9 +118,12 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
         </div>
         {role === 'HQ Admin' && <Link to={`/products/bulk-import?shop=${encodeURIComponent(activeShopId)}`}><Button variant="outline" size="sm"><FileUp className="h-4 w-4 mr-1.5" /> Bulk Import</Button></Link>}
         {can("products.addRemove") && (
-          <Button onClick={openCreate} size="sm">
-            <Plus className="h-4 w-4 mr-1.5" /> Add Product to Shop
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={openCreate} variant="outline" size="sm">Choose from catalogue</Button>
+            <Button onClick={() => setOwnForm("new")} size="sm">
+              <Plus className="h-4 w-4 mr-1.5" /> {isStore ? "Create my own product" : "Create for this store only"}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -135,7 +157,7 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                   <EmptyState
                     icon={<Store className="h-6 w-6 text-muted-foreground" />}
                     title="No products in this shop yet"
-                    description="Add a product from the master catalog to give it shop-specific pricing and stock."
+                    description="Choose one from the catalogue, or create your own."
                   />
                 </TableCell>
               </TableRow>
@@ -159,6 +181,9 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                         {sp.product.sku && (
                           <p className="text-xs text-muted-foreground truncate">SKU: {sp.product.sku}</p>
                         )}
+                        {sp.product.owner_shop_id && (
+                          <p className="text-xs font-semibold text-status-info">{isStore ? "Your own product" : "Only in this store"}</p>
+                        )}
                       </div>
                     </div>
                   </TableCell>
@@ -174,7 +199,7 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                         catalogSalePrice: sp.product.sale_price,
                       })}
                     />
-                    {sp.price == null && (
+                    {sp.price == null && !sp.product.owner_shop_id && (
                       <span className="block text-xs text-muted-foreground">Catalogue price</span>
                     )}
                   </TableCell>
@@ -187,8 +212,8 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={sp.is_available ? "default" : "outline"}>
-                      {sp.is_available ? "Available" : "Unavailable"}
+                    <Badge variant={sp.is_available && sp.product.is_active !== false ? "default" : "outline"}>
+                      {sp.product.is_active === false ? "Hidden" : sp.is_available ? "Available" : "Unavailable"}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -202,10 +227,25 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => openEdit(sp)}>
-                          <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
-                        </DropdownMenuItem>
-                        {can("products.addRemove") && (
+                        {sp.product.owner_shop_id && can("products.addRemove") ? (
+                          <>
+                            <DropdownMenuItem onClick={() => setOwnForm(asOwnProduct(sp))}>
+                              <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setShown(sp, sp.product.is_active === false)}>
+                              {sp.product.is_active === false ? <Eye className="h-3.5 w-3.5 mr-2" /> : <EyeOff className="h-3.5 w-3.5 mr-2" />}
+                              {sp.product.is_active === false ? "Show to customers" : "Hide from customers"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => setDeletingOwn(sp)}>
+                              <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete
+                            </DropdownMenuItem>
+                          </>
+                        ) : (
+                          <DropdownMenuItem onClick={() => openEdit(sp)}>
+                            <Pencil className="h-3.5 w-3.5 mr-2" /> {can("products.addRemove") ? "Edit" : "Price and stock"}
+                          </DropdownMenuItem>
+                        )}
+                        {!sp.product.owner_shop_id && can("products.addRemove") && (
                           <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(sp)}>
                             <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove from Shop
                           </DropdownMenuItem>
@@ -240,6 +280,26 @@ export function ShopProductsTab({ shopId: shopIdOverride, shopName: shopNameOver
           shopProduct={editingShopProduct}
           excludeProductIds={excludeProductIds}
         />
+      )}
+
+      <ProductFormDialog
+        open={!!ownForm}
+        onClose={() => setOwnForm(null)}
+        product={ownForm === "new" ? null : ownForm}
+        ownShop={{ id: activeShopId, name: activeShopName ?? "this store" }}
+      />
+
+      {deletingOwn && (
+        <Confirm
+          title={`Delete ${deletingOwn.product.name}?`}
+          action="Delete"
+          danger
+          busy={own.remove.isPending}
+          onClose={() => setDeletingOwn(null)}
+          onConfirm={() => own.remove.mutate(deletingOwn.product_id, { onSuccess: () => setDeletingOwn(null) })}
+        >
+          <p className="text-sm">Customers will not see it any more. Past orders keep it. This cannot be undone.</p>
+        </Confirm>
       )}
     </div>
   )

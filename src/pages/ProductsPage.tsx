@@ -2,6 +2,8 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 import { Layers, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { PageHeader } from "@/components/shared/PageHeader"
+import { Confirm } from "@/components/stores/StoreDialogs"
+import { useOwnProducts } from "@/hooks/useOwnProducts"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -52,8 +54,11 @@ export default function ProductsPage() {
     category: categoryFilter === "all" ? undefined : categoryFilter,
     status: statusFilter === "all" ? undefined : (statusFilter as any),
     limit: 50,
+    ownership: "all",
   })
   const deleteProduct = useDeleteProduct()
+  const [deletingOwn, setDeletingOwn] = useState<AdminProduct | null>(null)
+  const own = useOwnProducts(deletingOwn?.owner_shop_id ?? null)
 
   const products = data?.products ?? []
 
@@ -68,7 +73,8 @@ export default function ProductsPage() {
   }
 
   const handleDelete = (product: AdminProduct) => {
-    if (confirm(`Delete "${product.name}"?`)) deleteProduct.mutate(product.id)
+    if (product.owner_shop_id) setDeletingOwn(product)
+    else if (confirm(`Delete "${product.name}"?`)) deleteProduct.mutate(product.id)
   }
 
   return (
@@ -186,6 +192,9 @@ export default function ProductsPage() {
                         {product.sku && (
                           <p className="text-xs text-muted-foreground truncate">SKU: {product.sku}</p>
                         )}
+                        {product.owner_shop_id && (
+                          <p className="truncate text-xs font-semibold text-status-info">Only in {product.owner_shop_name ?? "one store"}</p>
+                        )}
                       </div>
                     </div>
                   </TableCell>
@@ -195,7 +204,7 @@ export default function ProductsPage() {
                   <TableCell className="text-sm">
                     <PriceText {...resolvePrice({ catalogPrice: product.price, catalogSalePrice: product.sale_price })} />
                   </TableCell>
-                  <TableCell className="text-sm">{product.stock_quantity}</TableCell>
+                  <TableCell className="text-sm">{product.owner_shop_id ? "—" : product.stock_quantity}</TableCell>
                   <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                     {[product.cut_type, product.net_quantity].filter(Boolean).join(" · ") || "—"}
                   </TableCell>
@@ -239,6 +248,18 @@ export default function ProductsPage() {
 
       {/* Outside the tabs: the header's Add Product button must work on both. */}
       <ProductFormDialog open={dialogOpen} onClose={() => setDialogOpen(false)} product={editingProduct} />
+      {deletingOwn && (
+        <Confirm
+          title={`Delete ${deletingOwn.name}?`}
+          action="Delete"
+          danger
+          busy={own.remove.isPending}
+          onClose={() => setDeletingOwn(null)}
+          onConfirm={() => own.remove.mutate(deletingOwn.id, { onSuccess: () => setDeletingOwn(null) })}
+        >
+          <p className="text-sm">{deletingOwn.owner_shop_name ?? "The store"} created this product. It goes off sale there. Past orders keep it.</p>
+        </Confirm>
+      )}
     </div>
   )
 }

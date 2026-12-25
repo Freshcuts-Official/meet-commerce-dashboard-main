@@ -36,10 +36,11 @@ function buildTree(categories: Category[]): CategoryTree[] {
   return attach(byParent.get(null) ?? []);
 }
 
-export function useAdminCategories() {
+export function useAdminCategories(enabled = true) {
   return useQuery({
     queryKey: ['categories-admin'],
     queryFn: getAdminCategories,
+    enabled,
     staleTime: 30_000,
   });
 }

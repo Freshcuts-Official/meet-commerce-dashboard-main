@@ -11,9 +11,10 @@ import { ShopsStep } from "@/components/products/product-form/ShopsStep"
 import { PriceText } from "@/components/products/PriceText"
 import { useShopScope } from "@/context/ShopScopeContext"
 import { useAdminCategories } from "@/hooks/useCategoriesAdmin"
+import { ownProductError, useOwnProducts, useSharedCategories } from "@/hooks/useOwnProducts"
 import { applyShopChange, useProductShopListings } from "@/hooks/useProductShopListings"
 import { useAdminProduct, useCreateProduct, useUpdateProduct } from "@/hooks/useProductsAdmin"
-import { resolvePrice } from "@/lib/pricing"
+import { resolvePrice, toPrice } from "@/lib/pricing"
 import {
   buildProductForm,
   toProductPayload,
@@ -33,11 +34,12 @@ interface ProductFormDialogProps {
   /** Pre-seed a new product as an option of this family (from the family detail page's "Add Option" flow). */
   initialFamilyId?: string | null
   initialOptionLabel?: string
+  /** Create a product that only this store sells. Editing one is recognised from the product. */
+  ownShop?: { id: string; name: string } | null
 }
 
-const STEPS = ["Basics", "Details", "Shops", "Review"]
-const SHOPS_STEP = 2
-const REVIEW_STEP = 3
+const SHARED_STEPS = ["Basics", "Details", "Shops", "Review"]
+const OWN_STEPS = ["Basics", "Details", "Review"]
 
 const BASICS_FIELDS = new Set<keyof ProductFormState>(["name", "categoryId", "price", "salePrice", "netQuantity", "images"])
 /** Fields on the Details step that sit outside "More options". */
@@ -47,16 +49,27 @@ const OPEN_DETAILS_FIELDS = new Set<keyof ProductFormState>([
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong")
 
-export function ProductFormDialog({ open, onClose, product, initialFamilyId, initialOptionLabel }: ProductFormDialogProps) {
+export function ProductFormDialog({ open, onClose, product, initialFamilyId, initialOptionLabel, ownShop }: ProductFormDialogProps) {
+  const ownerId = product ? product.owner_shop_id ?? null : ownShop?.id ?? null
+  const ownerName = (product ? product.owner_shop_name : null) ?? ownShop?.name ?? "this store"
+  const isOwn = !!ownerId
+  const STEPS = isOwn ? OWN_STEPS : SHARED_STEPS
+  const REVIEW_STEP = STEPS.length - 1
+  const SHOPS_STEP = isOwn ? -1 : 2
   const queryClient = useQueryClient()
   const { shops: allShops, isLoading: shopsLoading, activeShopId } = useShopScope()
-  const { data: allCategories } = useAdminCategories()
+  const { data: hqCategories } = useAdminCategories(open && !isOwn)
+  const { data: sharedCategories } = useSharedCategories(open && isOwn)
+  const ownProducts = useOwnProducts(ownerId)
   const createProduct = useCreateProduct()
   const updateProduct = useUpdateProduct()
 
   // Paused stores too: a new one is stocked before it opens.
-  const shops = useMemo(() => allShops.map((s) => (s.is_active ? s : { ...s, name: `${s.name} (paused)` })), [allShops])
-  const categories = (allCategories ?? []).filter((c) => c.category_type !== "BUNDLE")
+  const shops = useMemo<{ id: string; name: string }[]>(
+    () => (ownerId ? [{ id: ownerId, name: ownerName }] : allShops.map((s) => (s.is_active ? s : { ...s, name: `${s.name} (paused)` }))),
+    [allShops, ownerId, ownerName]
+  )
+  const categories = isOwn ? sharedCategories ?? [] : (hqCategories ?? []).filter((c) => c.category_type !== "BUNDLE")
 
   // The product passed in is usually a list row without description, photos,
   // vendor… Always edit the full record, or saving would blank those fields.
@@ -91,6 +104,15 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
     if (productId && (isFetching || fullProduct?.id !== productId || !listings.data || listings.isFetching)) return
 
     const next = buildProductForm(productId ? fullProduct : null, initialFamilyId, initialOptionLabel)
+    if (isOwn) {
+      // One store, so one price and one stock: what its customers see now.
+      const saved = listings.data?.[0]?.saved
+      next.stock = saved ? String(saved.stock_quantity) : ""
+      if (saved && toPrice(saved.price) !== null) {
+        next.price = String(toPrice(saved.price))
+        next.salePrice = String(toPrice(saved.sale_price) ?? "")
+      }
+    }
     setForm(next)
     setHasFamily(!!next.productFamilyId)
     setRows(
@@ -109,7 +131,7 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
     setReadyFor(key)
   }, [
     open, productId, fullProduct, isFetching, readyFor, initialFamilyId, initialOptionLabel,
-    shops, shopsLoading, activeShopId, listings.data, listings.isFetching,
+    shops, shopsLoading, activeShopId, listings.data, listings.isFetching, isOwn,
   ])
 
   const isEdit = !!product
@@ -152,21 +174,22 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
   const findErrors = () => {
     const found = validateProductForm(form)
     if (hasFamily && !form.productFamilyId) found.productFamilyId = "Choose or create a group"
+    if (isOwn && !/^\d+$/.test(form.stock.trim())) found.stock = "Enter how many packs you have"
     const foundShops: Record<string, string> = {}
-    for (const row of rows) {
+    for (const row of isOwn ? [] : rows) {
       const problem = shopRowError(row, form.price)
       if (problem) foundShops[row.shopId] = problem
     }
     return { found, foundShops }
   }
 
-  const stepOf = (key: keyof ProductFormState) => (BASICS_FIELDS.has(key) ? 0 : 1)
+  const stepOf = (key: keyof ProductFormState) => (BASICS_FIELDS.has(key) || (isOwn && key === "stock") ? 0 : 1)
 
   /** Shows what is wrong up to and including `lastStep`; true when nothing is. */
   const check = (lastStep: number) => {
     const { found, foundShops } = findErrors()
     const keys = (Object.keys(found) as (keyof ProductFormState)[]).filter((k) => stepOf(k) <= lastStep)
-    const shopIds = lastStep >= SHOPS_STEP ? Object.keys(foundShops) : []
+    const shopIds = !isOwn && lastStep >= SHOPS_STEP ? Object.keys(foundShops) : []
     if (keys.length === 0 && shopIds.length === 0) return true
 
     setErrors(Object.fromEntries(keys.map((k) => [k, found[k]])))
@@ -176,7 +199,29 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
     return false
   }
 
+  const saveOwn = async () => {
+    setSaving(true)
+    try {
+      const id = await ownProducts.save.mutateAsync({ id: productId, payload: toProductPayload(form) })
+      const row = rows[0]
+      const stockDelta = row?.saved ? parseInt(form.stock, 10) - row.saved.stock_quantity : 0
+      if (productId && row && stockDelta !== 0) {
+        await applyShopChange(row.shopId, id, row.saved, { stockDelta }, (saved: ShopProduct) =>
+          setRows([{ ...row, saved }])
+        )
+        await ownProducts.refresh()
+      }
+      toast.success(productId ? "Product saved" : "Product published")
+      onClose()
+    } catch (error) {
+      toast.error(ownProductError(error, "The product was not saved. Please try again."))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const save = async () => {
+    if (isOwn) return saveOwn()
     setSaving(true)
     try {
       const payload = toProductPayload(form)
@@ -237,7 +282,7 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
         className="left-0 top-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 border-0 p-0 data-[state=closed]:animate-none data-[state=open]:animate-none sm:rounded-none"
       >
         <header className="flex flex-wrap items-center gap-x-10 gap-y-1 border-b border-border py-2 pl-5 pr-14 sm:pl-8">
-          <DialogTitle className="text-lg font-extrabold">{isEdit ? "Edit product" : "Add product"}</DialogTitle>
+          <DialogTitle className="text-lg font-extrabold">{isEdit ? "Edit product" : isOwn ? "Create product" : "Add product"}</DialogTitle>
           <nav aria-label="Steps" className="flex gap-5">
             {STEPS.map((label, index) => (
               <button
@@ -266,7 +311,7 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
             <div key={step} className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto flex w-full max-w-5xl flex-wrap gap-12 px-5 py-8 sm:px-8">
                 <div className="min-w-0 flex-[999_1_460px] space-y-6">
-                  {step === 0 && <BasicsStep {...stepProps} categories={categories} />}
+                  {step === 0 && <BasicsStep {...stepProps} categories={categories} withStock={isOwn} />}
                   {step === 1 && (
                     <DetailsStep
                       {...stepProps}
@@ -274,6 +319,7 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
                       onHasFamilyChange={changeHasFamily}
                       moreOpen={moreOpen}
                       onMoreOpenChange={setMoreOpen}
+                      own={isOwn}
                     />
                   )}
                   {step === SHOPS_STEP && <ShopsStep form={form} rows={rows} errors={shopErrors} onChange={patchRow} />}
@@ -285,6 +331,7 @@ export function ProductFormDialog({ open, onClose, product, initialFamilyId, ini
                       isEdit={isEdit}
                       hasFamily={hasFamily}
                       onEdit={setStep}
+                      ownShopName={isOwn ? ownerName : undefined}
                     />
                   )}
                 </div>

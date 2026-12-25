@@ -15,6 +15,10 @@ export interface ShopProductCatalogRef {
   price?: number | string | null;
   sale_price?: number | string | null;
   unit?: string | null;
+  net_quantity?: string | null;
+  is_active?: boolean;
+  /** Set when this store created the product itself. */
+  owner_shop_id?: string | null;
   category_id: string | null;
   category_name: string | null;
 }
