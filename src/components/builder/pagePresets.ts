@@ -52,14 +52,28 @@ export const PAGE_THEME_PRESETS: PageThemePreset[] = [
   },
   {
     id: "freshcuts-doodle-category",
-    label: "FreshCuts Category (Chicken, Mutton, Fish, Eggs)",
-    description: "Banner, the category's products, its cuts and dishes.",
+    label: "FreshCuts Chicken",
+    description: "Banner, chicken products, every cut and the dishes to cook.",
     themeDataPatch: {},
     recommendedSections: [
       { section_type: "animated_banner" },
       { section_type: "category_product_grid", config: { title: "Fresh today", columns: 2, product_card_style: "PREMIUM_FRESH" } },
       { section_type: "doodle_cuts" },
       { section_type: "doodle_dishes" },
+      { section_type: "shop_to_door" },
+      { section_type: "doodle_footer" },
+    ],
+  },
+  {
+    // No cuts or dishes here: their built-in artwork is all chicken.
+    id: "freshcuts-doodle-mutton-fish-eggs",
+    label: "FreshCuts Mutton, Fish or Eggs",
+    description: "Banner, the category's products, trending items and the delivery street.",
+    themeDataPatch: {},
+    recommendedSections: [
+      { section_type: "animated_banner" },
+      { section_type: "category_product_grid", config: { title: "Fresh today", columns: 2, product_card_style: "PREMIUM_FRESH" } },
+      { section_type: "trending_products", config: { title: "Trending near you", look: "doodle" } },
       { section_type: "shop_to_door" },
       { section_type: "doodle_footer" },
     ],
